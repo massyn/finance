@@ -24,13 +24,10 @@ class RefinanceCalculator {
   }
 
   attachEventListeners() {
-    // Handle form submission
-    this.form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      if (this.calculate()) {
-        // Collapse the questions so the results take focus; the header reopens them
-        bootstrap.Collapse.getOrCreateInstance(this.formSection).hide();
-      }
+    FinanceUtils.bindCalculator(this.form, {
+      calculate: () => this.calculate(),
+      section: this.formSection,
+      results: this.resultsContainer
     });
 
     // Thousand-separate the money fields as the user types
@@ -49,56 +46,16 @@ class RefinanceCalculator {
   }
 
   validate() {
-    let isValid = true;
-
-    // Validate current outstanding amount
-    if (!FinanceUtils.validateRequired(FinanceUtils.parseAmount(this.inputs.currentOutstandingAmount.value))) {
-      FinanceUtils.setValidation(this.inputs.currentOutstandingAmount, false, 'Outstanding amount is required and must be a positive number');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.currentOutstandingAmount, true);
-    }
-
-    // Validate current interest rate
-    if (!FinanceUtils.validateRequired(this.inputs.currentInterestRate.value)) {
-      FinanceUtils.setValidation(this.inputs.currentInterestRate, false, 'Interest rate is required and must be a positive number');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.currentInterestRate, true);
-    }
-
-    // Validate current payment amount
-    if (!FinanceUtils.validateRequired(FinanceUtils.parseAmount(this.inputs.currentPaymentAmount.value))) {
-      FinanceUtils.setValidation(this.inputs.currentPaymentAmount, false, 'Payment amount is required and must be a positive number');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.currentPaymentAmount, true);
-    }
-
-    // Validate new interest rate
-    if (!FinanceUtils.validateRequired(this.inputs.newInterestRate.value)) {
-      FinanceUtils.setValidation(this.inputs.newInterestRate, false, 'New interest rate is required and must be a positive number');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.newInterestRate, true);
-    }
-
-    // Validate new loan term
-    if (!FinanceUtils.validateRequired(this.inputs.newLoanTerm.value)) {
-      FinanceUtils.setValidation(this.inputs.newLoanTerm, false, 'New loan term is required and must be a positive number');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.newLoanTerm, true);
-    }
-
-    return isValid;
+    return FinanceUtils.validate([
+      { id: 'currentOutstandingAmount', label: 'the outstanding amount', positive: true },
+      { id: 'currentInterestRate', label: 'the current interest rate', max: 100 },
+      { id: 'currentPaymentAmount', label: 'the current payment', positive: true },
+      { id: 'newInterestRate', label: 'the new interest rate', max: 100 },
+      { id: 'newLoanTerm', label: 'the new loan term', positive: true, max: 50 }
+    ]);
   }
 
   calculate() {
-    // Clear previous validation
-    FinanceUtils.clearValidation(this.form);
-
-    // Validate inputs
     if (!this.validate()) {
       return false;
     }
@@ -111,10 +68,9 @@ class RefinanceCalculator {
     const newTermYears = parseFloat(this.inputs.newLoanTerm.value);
 
     const isCurrentWeekly = this.inputs.currentPaymentFrequency.value === 'weekly';
-    const currentMonthlyPayment = isCurrentWeekly ? currentPayment * (52/12) : currentPayment;
+    const currentMonthlyPayment = LoanMaths.toMonthly(currentPayment, isCurrentWeekly ? 'weekly' : 'monthly');
 
     const currentMonthlyRate = currentRate / 12;
-    const newMonthlyRate = newRate / 12;
     const newNumberOfPayments = newTermYears * 12;
 
     // The current loan only pays off if the payment covers more than the interest
@@ -122,23 +78,18 @@ class RefinanceCalculator {
     if (currentMonthlyPayment <= monthlyInterest) {
       const interestPerPeriod = isCurrentWeekly ? monthlyInterest / (52/12) : monthlyInterest;
       const period = isCurrentWeekly ? 'weekly' : 'monthly';
-      FinanceUtils.setValidation(this.inputs.currentPaymentAmount, false,
+      FinanceUtils.setError(this.inputs.currentPaymentAmount,
         `Payment must be more than the ${period} interest of ${FinanceUtils.formatCurrency(Math.ceil(interestPerPeriod))}, or the loan never pays off`);
+      this.inputs.currentPaymentAmount.focus();
       return false;
     }
 
     // Calculate new loan payment
-    const newMonthlyPayment = (outstandingAmount * newMonthlyRate * Math.pow(1 + newMonthlyRate, newNumberOfPayments)) /
-                              (Math.pow(1 + newMonthlyRate, newNumberOfPayments) - 1);
-
-    const newWeeklyPayment = newMonthlyPayment / (52/12);
+    const newMonthlyPayment = LoanMaths.monthlyPayment(outstandingAmount, newRate, newNumberOfPayments);
+    const newWeeklyPayment = LoanMaths.fromMonthly(newMonthlyPayment, 'weekly');
 
     // Calculate current loan remaining payments
-    let currentRemainingPayments = 0;
-    if (currentMonthlyRate > 0) {
-      const temp = Math.log(1 - (outstandingAmount * currentMonthlyRate) / currentMonthlyPayment) / Math.log(1 + currentMonthlyRate);
-      currentRemainingPayments = Math.max(0, -temp);
-    }
+    const currentRemainingPayments = LoanMaths.monthsToRepay(outstandingAmount, currentRate, currentMonthlyPayment);
 
     const currentRemainingYears = currentRemainingPayments / 12;
     const currentTotalRemaining = currentMonthlyPayment * currentRemainingPayments;
@@ -205,12 +156,11 @@ class RefinanceCalculator {
             <div class="alert alert-info mb-3">
               <small>
                 <strong>Important:</strong> This comparison is based on the information provided and does not include
-                refinancing costs, fees, or other charges that may apply. Please consult with your lender for a complete
-                analysis including all associated costs.
+                refinancing costs, fees, or other charges that may apply. Ask your lender for the full list of costs.
               </small>
             </div>
 
-            <h5>Refinance Comparison</h5>
+            <h2 class="h5">Refinance Comparison</h2>
             <div class="table-responsive">
               <table class="table table-striped">
                 <thead>
@@ -278,7 +228,7 @@ class RefinanceCalculator {
 
             <div class="row g-4 mt-1 mb-4">
               <div class="col-12 col-lg-6">
-                <h6>Monthly Repayments</h6>
+                <h3 class="h6">Monthly Repayments</h3>
                 <p class="small text-muted mb-2">What each loan costs you every month.</p>
                 <div style="position: relative; height: 170px;">
                   <canvas id="repaymentChart" role="img"
@@ -286,7 +236,7 @@ class RefinanceCalculator {
                 </div>
               </div>
               <div class="col-12 col-lg-6">
-                <h6>Total Cost of the Loan</h6>
+                <h3 class="h6">Total Cost of the Loan</h3>
                 <p class="small text-muted mb-2">The loan, plus the interest you pay on it.</p>
                 <div style="position: relative; height: 190px;">
                   <canvas id="refinanceCostChart" role="img"
@@ -308,7 +258,7 @@ class RefinanceCalculator {
                 <div class="col-12 col-lg-4">
                   <strong>Payment Change:</strong><br/>
                   <span class="h5 ${paymentDifference < 0 ? 'text-success' : 'text-danger'}">
-                    ${paymentDifference < 0 ? '-' : '+'}${FinanceUtils.formatCurrency(Math.abs(paymentDifference))}/month
+                    ${paymentDifference < 0 ? '-' : '+'}${FinanceUtils.formatCurrency(Math.abs(paymentDifference))}/${results.currentLoan.paymentFrequency === 'weekly' ? 'week' : 'month'}
                   </span>
                 </div>
                 <div class="col-12 col-lg-4">

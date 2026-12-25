@@ -1,11 +1,9 @@
 {% extends 'base.html' %}
 
-{% block title %}Repay Earlier Calculator - Finance Tools{% endblock %}
-
 {% block content %}
 <div class="row">
     <div class="col-12 col-xl-10 mx-auto">
-        <h2 class="text-center mb-4">Repay Earlier Calculator</h2>
+        <h1 class="text-center mb-4">Repay Earlier</h1>
 
         <!-- Loan Details -->
         <div class="card border-primary shadow-sm mb-4">
@@ -13,7 +11,7 @@
                 <button type="button" class="collapse-toggle btn btn-link p-0 w-100 d-flex justify-content-between align-items-center text-decoration-none"
                         data-bs-toggle="collapse" data-bs-target="#loanDetailsSection"
                         aria-expanded="true" aria-controls="loanDetailsSection">
-                    <h5 class="card-title text-primary mb-0">Loan Details</h5>
+                    <span class="h5 card-title text-primary mb-0">Loan Details</span>
                     <i class="bi bi-chevron-up text-primary"></i>
                 </button>
                 <div id="loanDetailsSection" class="collapse show">
@@ -21,28 +19,28 @@
                     <div class="row">
                         <div class="col-12 col-lg-3">
                             <div class="mb-3">
-                                <label class="form-label fw-bold text-dark">Loan Amount ($) *</label>
-                                <input type="text" inputmode="numeric" id="loanAmount" class="form-control form-control-lg"
+                                <label class="form-label fw-bold text-dark" for="loanAmount">Loan Amount ($) *</label>
+                                <input type="text" inputmode="decimal" id="loanAmount" class="form-control form-control-lg"
                                        placeholder="e.g., 500,000" autocomplete="off">
                             </div>
                         </div>
                         <div class="col-12 col-lg-3">
                             <div class="mb-3">
-                                <label class="form-label fw-bold text-dark">Interest Rate (%) *</label>
-                                <input type="number" id="interestRate" step="0.01" class="form-control form-control-lg"
+                                <label class="form-label fw-bold text-dark" for="interestRate">Interest Rate (%) *</label>
+                                <input type="number" id="interestRate" step="any" class="form-control form-control-lg"
                                        placeholder="e.g., 6.5">
                             </div>
                         </div>
                         <div class="col-12 col-lg-3">
                             <div class="mb-3">
-                                <label class="form-label fw-bold text-dark">Loan Term (years) *</label>
+                                <label class="form-label fw-bold text-dark" for="loanTerm">Loan Term (years) *</label>
                                 <input type="number" id="loanTerm" class="form-control form-control-lg"
-                                       placeholder="e.g., 30">
+                                       placeholder="e.g., 30" step="any">
                             </div>
                         </div>
                         <div class="col-12 col-lg-3">
                             <div class="mb-3">
-                                <label class="form-label fw-bold text-dark">Payment Frequency</label>
+                                <label class="form-label fw-bold text-dark" for="paymentFrequency">Payment Frequency</label>
                                 <select id="paymentFrequency" class="form-select form-select-lg">
                                     <option value="monthly">Monthly</option>
                                     <option value="weekly">Weekly</option>
@@ -58,12 +56,12 @@
         <!-- Approach Tabs -->
         <ul class="nav nav-tabs mb-0" id="approachTabs">
             <li class="nav-item">
-                <button id="tab-extra" class="nav-link active fs-6 px-4" type="button">
+                <button id="tab-extra" class="nav-link active fs-6 px-4" type="button" aria-pressed="true">
                     <i class="bi bi-plus-circle"></i> Extra Repayments
                 </button>
             </li>
             <li class="nav-item">
-                <button id="tab-target" class="nav-link fs-6 px-4" type="button">
+                <button id="tab-target" class="nav-link fs-6 px-4" type="button" aria-pressed="false">
                     <i class="bi bi-flag"></i> Target Finish Date
                 </button>
             </li>
@@ -80,16 +78,16 @@
                     <div class="row align-items-end">
                         <div class="col-12 col-md-6">
                             <div class="mb-3">
-                                <label class="form-label fw-bold text-dark" id="extraPaymentLabel">
+                                <label class="form-label fw-bold text-dark" for="extraPayment" id="extraPaymentLabel">
                                     Extra Monthly Payment ($) *
                                 </label>
-                                <input type="text" inputmode="numeric" id="extraPayment" class="form-control form-control-lg"
+                                <input type="text" inputmode="decimal" id="extraPayment" class="form-control form-control-lg"
                                        placeholder="e.g., 500" autocomplete="off">
                             </div>
                         </div>
                         <div class="col-12 col-md-6">
                             <div class="mb-3">
-                                <button type="button" id="calcExtraBtn" class="btn btn-success btn-lg w-100">
+                                <button type="submit" id="calcExtraBtn" class="btn btn-success btn-lg w-100">
                                     <i class="bi bi-calculator"></i> Calculate Savings
                                 </button>
                             </div>
@@ -110,14 +108,14 @@
                     <div class="row align-items-end">
                         <div class="col-12 col-md-6">
                             <div class="mb-3">
-                                <label class="form-label fw-bold text-dark">Pay Off In (years) *</label>
+                                <label class="form-label fw-bold text-dark" for="targetYears">Pay Off In (years) *</label>
                                 <input type="number" id="targetYears" class="form-control form-control-lg"
-                                       placeholder="e.g., 20">
+                                       placeholder="e.g., 20" step="any">
                             </div>
                         </div>
                         <div class="col-12 col-md-6">
                             <div class="mb-3">
-                                <button type="button" id="calcTargetBtn" class="btn btn-primary btn-lg w-100">
+                                <button type="submit" id="calcTargetBtn" class="btn btn-primary btn-lg w-100">
                                     <i class="bi bi-calculator"></i> Calculate Extra Needed
                                 </button>
                             </div>
@@ -136,11 +134,4 @@
 
 {% block scripts %}
 <script src="/static/js/calculators/repay-earlier.js"></script>
-<script>
-  // Update extra payment label when frequency changes
-  document.getElementById('paymentFrequency').addEventListener('change', function() {
-    const lbl = this.value === 'weekly' ? 'Extra Weekly Payment ($) *' : 'Extra Monthly Payment ($) *';
-    document.getElementById('extraPaymentLabel').textContent = lbl;
-  });
-</script>
 {% endblock %}

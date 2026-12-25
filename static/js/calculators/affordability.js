@@ -21,13 +21,10 @@ class AffordabilityCalculator {
   }
 
   attachEventListeners() {
-    // Handle form submission
-    this.form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      if (this.calculate()) {
-        // Collapse the questions so the results take focus; the header reopens them
-        bootstrap.Collapse.getOrCreateInstance(this.formSection).hide();
-      }
+    FinanceUtils.bindCalculator(this.form, {
+      calculate: () => this.calculate(),
+      section: this.formSection,
+      results: this.resultsContainer
     });
 
     // Thousand-separate the payment amount as the user types
@@ -45,32 +42,13 @@ class AffordabilityCalculator {
   }
 
   validate() {
-    let isValid = true;
-
-    // Validate payment amount
-    if (!FinanceUtils.validateRequired(FinanceUtils.parseAmount(this.inputs.paymentAmount.value))) {
-      FinanceUtils.setValidation(this.inputs.paymentAmount, false, 'Payment amount is required and must be a positive number');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.paymentAmount, true);
-    }
-
-    // Validate interest rate
-    if (!FinanceUtils.validateRequired(this.inputs.interestRate.value)) {
-      FinanceUtils.setValidation(this.inputs.interestRate, false, 'Interest rate is required and must be a positive number');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.interestRate, true);
-    }
-
-    return isValid;
+    return FinanceUtils.validate([
+      { id: 'paymentAmount', label: 'the payment amount', positive: true },
+      { id: 'interestRate', label: 'the interest rate', max: 100 }
+    ]);
   }
 
   calculate() {
-    // Clear previous validation
-    FinanceUtils.clearValidation(this.form);
-
-    // Validate inputs
     if (!this.validate()) {
       return false;
     }
@@ -78,9 +56,8 @@ class AffordabilityCalculator {
     // Parse input values
     const payment = FinanceUtils.parseAmount(this.inputs.paymentAmount.value);
     const annualRate = parseFloat(this.inputs.interestRate.value) / 100;
-    const monthlyRate = annualRate / 12;
     const isWeekly = this.inputs.paymentFrequency.value === 'weekly';
-    const actualMonthlyPayment = isWeekly ? payment * (52/12) : payment;
+    const actualMonthlyPayment = LoanMaths.toMonthly(payment, isWeekly ? 'weekly' : 'monthly');
 
     // Calculate borrowing capacity for different terms
     const affordabilityData = [];
@@ -88,8 +65,7 @@ class AffordabilityCalculator {
     for (let years = 5; years <= 35; years += 5) {
       const numberOfPayments = years * 12;
 
-      // Present value of annuity formula
-      const loanAmount = actualMonthlyPayment * ((1 - Math.pow(1 + monthlyRate, -numberOfPayments)) / monthlyRate);
+      const loanAmount = LoanMaths.principalFor(actualMonthlyPayment, annualRate, numberOfPayments);
       const totalPayment = actualMonthlyPayment * numberOfPayments;
       const totalInterest = totalPayment - loanAmount;
 
@@ -121,14 +97,12 @@ class AffordabilityCalculator {
           <div class="card-body">
             <div class="alert alert-warning mb-3">
               <small>
-                <strong>Important:</strong> While this calculator shows what the mathematics suggest you could potentially borrow,
-                please note that banks and lenders use additional criteria to assess your eligibility, including income verification,
-                credit history, existing debts, and lending policies. These results are indicative only and should be used as a
-                starting point for your research.
+                <strong>Important:</strong> This shows what the maths says a repayment could support. Lenders also
+                assess your income, expenses, credit history, existing debts and their own lending policies.
               </small>
             </div>
 
-            <h5>Borrowing Capacity Analysis</h5>
+            <h2 class="h5">Borrowing Capacity Analysis</h2>
             <p class="text-muted">
               Based on a ${frequencyLabel} payment of ${FinanceUtils.formatCurrency(results.originalPayment)}
               at ${results.interestRate}% interest rate:
@@ -165,9 +139,7 @@ class AffordabilityCalculator {
 
             <div class="alert alert-info mt-3">
               <small>
-                <strong>Note:</strong> These calculations assume a fixed interest rate and do not include
-                additional costs such as insurance, taxes, or fees. Actual loan terms may vary based on
-                your credit score, income, and other factors.
+                <strong>Note:</strong> These figures assume a fixed interest rate and leave out fees, insurance and taxes.
               </small>
             </div>
           </div>

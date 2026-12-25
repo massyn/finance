@@ -1,18 +1,16 @@
 {% extends 'base.html' %}
 
-{% block title %}Loan Repayment - Finance Tools{% endblock %}
-
 {% block content %}
 <div class="row">
     <div class="col-12 col-lg-10 col-xl-8 mx-auto">
-        <h2 class="text-center mb-4">Loan Repayment</h2>
+        <h1 class="text-center mb-4">Loan Repayment</h1>
 
         <div class="card border-primary shadow-sm">
             <div class="card-body bg-light">
                 <button type="button" class="collapse-toggle btn btn-link p-0 w-100 d-flex justify-content-between align-items-center text-decoration-none"
                         data-bs-toggle="collapse" data-bs-target="#loanDetails"
                         aria-expanded="true" aria-controls="loanDetails">
-                    <h5 class="card-title text-primary mb-0">Loan Details</h5>
+                    <span class="h5 card-title text-primary mb-0">Loan Details</span>
                     <i class="bi bi-chevron-up text-primary"></i>
                 </button>
                 <div id="loanDetails" class="collapse show">
@@ -21,14 +19,14 @@
                         <div class="col-12 col-md-4">
                             <div class="mb-3">
                                 <label class="form-label fw-bold text-dark" for="loanAmount">Loan Amount ($) *</label>
-                                <input type="text" inputmode="numeric" id="loanAmount" class="form-control form-control-lg"
+                                <input type="text" inputmode="decimal" id="loanAmount" class="form-control form-control-lg"
                                        placeholder="e.g., 500,000" autocomplete="off">
                             </div>
                         </div>
                         <div class="col-12 col-md-4">
                             <div class="mb-3">
                                 <label class="form-label fw-bold text-dark" for="interestRate">Interest Rate (%) *</label>
-                                <input type="number" id="interestRate" step="0.01" class="form-control form-control-lg"
+                                <input type="number" id="interestRate" step="any" class="form-control form-control-lg"
                                        placeholder="e.g., 5.5">
                             </div>
                         </div>
@@ -36,7 +34,7 @@
                             <div class="mb-3">
                                 <label class="form-label fw-bold text-dark" for="loanTerm">Loan Term (years) *</label>
                                 <input type="number" id="loanTerm" class="form-control form-control-lg"
-                                       placeholder="e.g., 30">
+                                       placeholder="e.g., 30" step="any">
                             </div>
                         </div>
                     </div>
@@ -56,7 +54,7 @@
                                 <label class="form-label fw-bold text-secondary" for="extraPayment" id="extraPaymentLabel">
                                     Extra Payment per Month ($)
                                 </label>
-                                <input type="text" inputmode="numeric" id="extraPayment" class="form-control form-control-lg"
+                                <input type="text" inputmode="decimal" id="extraPayment" class="form-control form-control-lg"
                                        placeholder="e.g., 200" autocomplete="off">
                             </div>
                         </div>

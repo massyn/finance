@@ -1,4 +1,3 @@
-.wrangler
 .claude
 dist
 
@@ -13,5 +12,5 @@ venv/
 ENV/
 env/
 .cache/
-data/
+/data/
 .env

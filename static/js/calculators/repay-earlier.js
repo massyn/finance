@@ -22,8 +22,31 @@ class RepayEarlierCalculator {
   attachEventListeners() {
     this.tab1Btn.addEventListener('click', () => this.switchTab('extra'));
     this.tab2Btn.addEventListener('click', () => this.switchTab('target'));
-    this.calcExtraBtn.addEventListener('click', () => this.calculateExtra());
-    this.calcTargetBtn.addEventListener('click', () => this.calculateTarget());
+
+    const extraForm = document.getElementById('extraForm');
+    const targetForm = document.getElementById('targetForm');
+    extraForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      this.calculateExtra();
+    });
+    targetForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      this.calculateTarget();
+    });
+    // Enter in the loan details runs whichever approach is open
+    this.form.addEventListener('submit', (event) => event.preventDefault());
+    this.form.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        (this.activeTab === 'extra' ? extraForm : targetForm).requestSubmit();
+      }
+    });
+
+    const frequency = document.getElementById('paymentFrequency');
+    frequency.addEventListener('change', () => {
+      document.getElementById('extraPaymentLabel').textContent =
+        `Extra ${frequency.value === 'weekly' ? 'Weekly' : 'Monthly'} Payment ($) *`;
+    });
 
     // Thousand-separate the money fields as the user types
     FinanceUtils.attachThousandsSeparator(document.getElementById('loanAmount'));
@@ -34,13 +57,15 @@ class RepayEarlierCalculator {
    * Collapse the loan details once results are shown so they take focus; the
    * header reopens them. The extra/target panel stays open to recalculate.
    */
-  collapseLoanDetails() {
-    bootstrap.Collapse.getOrCreateInstance(this.loanDetailsSection).hide();
+  showResults() {
+    FinanceUtils.showResults(this.resultsContainer, this.loanDetailsSection);
   }
 
   switchTab(tab) {
     this.activeTab = tab;
     this.resultsContainer.innerHTML = '';
+    this.tab1Btn.setAttribute('aria-pressed', String(tab === 'extra'));
+    this.tab2Btn.setAttribute('aria-pressed', String(tab === 'target'));
 
     if (tab === 'extra') {
       this.tab1Btn.classList.add('active');
@@ -64,166 +89,103 @@ class RepayEarlierCalculator {
     };
   }
 
-  validateLoanDetails(d) {
-    let ok = true;
-    const fields = [
-      ['loanAmount', d.principal, 'Loan amount is required'],
-      ['interestRate', d.annualRate, 'Interest rate is required'],
-      ['loanTerm', d.termYears, 'Loan term is required']
-    ];
-    for (const [id, val, msg] of fields) {
-      const el = document.getElementById(id);
-      if (!val || val <= 0 || isNaN(val)) {
-        FinanceUtils.setValidation(el, false, msg);
-        ok = false;
-      } else {
-        FinanceUtils.setValidation(el, true);
-      }
-    }
-    return ok;
-  }
-
-  // Standard amortisation payment formula
-  calcBasePayment(principal, monthlyRate, totalMonths) {
-    if (monthlyRate === 0) return principal / totalMonths;
-    return (principal * monthlyRate * Math.pow(1 + monthlyRate, totalMonths)) /
-           (Math.pow(1 + monthlyRate, totalMonths) - 1);
+  validateLoanDetails() {
+    this.resultsContainer.innerHTML = '';
+    return FinanceUtils.validate([
+      { id: 'loanAmount', label: 'the loan amount', positive: true },
+      { id: 'interestRate', label: 'the interest rate', max: 100 },
+      { id: 'loanTerm', label: 'the loan term', positive: true, max: 50 }
+    ]);
   }
 
   // Simulate amortisation, return { months, totalInterest, yearlySchedule }
-  simulateLoan(principal, monthlyRate, monthlyPayment) {
-    let balance = principal;
-    let totalInterest = 0;
-    let months = 0;
-    let yearInterest = 0;
-    let yearPrincipal = 0;
-    const MAX = 1200;
+  simulateLoan(principal, annualRate, monthlyPayment, maxMonths) {
+    const schedule = LoanMaths.amortise(principal, annualRate / 100, monthlyPayment, maxMonths);
     const yearlySchedule = [];
-
-    while (balance > 0.01 && months < MAX) {
-      const interest = balance * monthlyRate;
-      const principalPaid = Math.min(monthlyPayment - interest, balance);
-      totalInterest += interest;
-      yearInterest += interest;
-      yearPrincipal += principalPaid;
-      balance = Math.max(0, balance - principalPaid);
-      months++;
-
-      // Record at end of each year, or when loan finishes
-      if (months % 12 === 0 || balance <= 0.01) {
-        yearlySchedule.push({
-          year: Math.ceil(months / 12),
-          closingBalance: balance,
-          interestPaid: yearInterest,
-          principalPaid: yearPrincipal
-        });
-        yearInterest = 0;
-        yearPrincipal = 0;
-      }
-    }
-    return { months, totalInterest, yearlySchedule };
-  }
-
-  // Convert monthly payment/values to the display frequency
-  toFrequency(monthlyAmount, frequency) {
-    return frequency === 'weekly' ? monthlyAmount * 12 / 52 : monthlyAmount;
+    schedule.forEach((row) => {
+      const year = Math.ceil(row.month / 12);
+      yearlySchedule[year - 1] ??= { year, closingBalance: 0, interestPaid: 0, principalPaid: 0 };
+      const entry = yearlySchedule[year - 1];
+      entry.closingBalance = row.balance;
+      entry.interestPaid += row.interest;
+      entry.principalPaid += row.principal;
+    });
+    return { months: schedule.length, totalInterest: LoanMaths.totalInterest(schedule), yearlySchedule };
   }
 
   calculateExtra() {
-    FinanceUtils.clearValidation(document.getElementById('loanDetailsForm'));
-    FinanceUtils.clearValidation(document.getElementById('extraForm'));
-
-    const d = this.getLoanDetails();
-    if (!this.validateLoanDetails(d)) return;
-
-    const extraPerPeriodEl = document.getElementById('extraPayment');
-    const extraPerPeriod = FinanceUtils.parseAmount(extraPerPeriodEl.value);
-    if (!extraPerPeriod || extraPerPeriod <= 0 || isNaN(extraPerPeriod)) {
-      FinanceUtils.setValidation(extraPerPeriodEl, false, 'Extra repayment amount is required');
+    ['extraPayment', 'targetYears'].forEach((id) => FinanceUtils.clearError(document.getElementById(id)));
+    if (!this.validateLoanDetails()) {
+      bootstrap.Collapse.getOrCreateInstance(this.loanDetailsSection, { toggle: false }).show();
       return;
     }
-    FinanceUtils.setValidation(extraPerPeriodEl, true);
+    if (!FinanceUtils.validate([{ id: 'extraPayment', label: 'the extra repayment', positive: true }])) return;
 
-    const { principal, annualRate, termYears, frequency } = d;
-    const monthlyRate = annualRate / 100 / 12;
-    const totalMonths = termYears * 12;
+    const { principal, annualRate, termYears, frequency } = this.getLoanDetails();
+    const totalMonths = Math.round(termYears * 12);
+    const basePayment = LoanMaths.monthlyPayment(principal, annualRate / 100, totalMonths);
+    const extraPerPeriod = FinanceUtils.read('extraPayment');
+    const newPayment = basePayment + LoanMaths.toMonthly(extraPerPeriod, frequency);
 
-    const baseMonthlyPayment = this.calcBasePayment(principal, monthlyRate, totalMonths);
-    // Convert extra to monthly equivalent
-    const extraMonthly = frequency === 'weekly' ? extraPerPeriod * 52 / 12 : extraPerPeriod;
-    const newMonthlyPayment = baseMonthlyPayment + extraMonthly;
-
-    const base = this.simulateLoan(principal, monthlyRate, baseMonthlyPayment);
-    const withExtra = this.simulateLoan(principal, monthlyRate, newMonthlyPayment);
-
-    const monthsSaved = base.months - withExtra.months;
-    const interestSaved = base.totalInterest - withExtra.totalInterest;
+    const base = this.simulateLoan(principal, annualRate, basePayment, totalMonths);
+    const withExtra = this.simulateLoan(principal, annualRate, newPayment, totalMonths);
 
     this.displayExtraResults({
       frequency,
-      basePayment: this.toFrequency(baseMonthlyPayment, frequency),
-      newPayment: this.toFrequency(newMonthlyPayment, frequency),
+      basePayment: LoanMaths.fromMonthly(basePayment, frequency),
+      newPayment: LoanMaths.fromMonthly(newPayment, frequency),
       extraPerPeriod,
       originalMonths: base.months,
       newMonths: withExtra.months,
-      monthsSaved,
+      monthsSaved: base.months - withExtra.months,
       originalInterest: base.totalInterest,
       newInterest: withExtra.totalInterest,
-      interestSaved,
+      interestSaved: base.totalInterest - withExtra.totalInterest,
       baseSchedule: base.yearlySchedule,
       extraSchedule: withExtra.yearlySchedule
     });
-    this.collapseLoanDetails();
+    this.showResults();
   }
 
   calculateTarget() {
-    FinanceUtils.clearValidation(document.getElementById('loanDetailsForm'));
-    FinanceUtils.clearValidation(document.getElementById('targetForm'));
-
-    const d = this.getLoanDetails();
-    if (!this.validateLoanDetails(d)) return;
-
-    const targetYearsEl = document.getElementById('targetYears');
-    const targetYears = parseFloat(targetYearsEl.value);
-    if (!targetYears || targetYears <= 0 || isNaN(targetYears)) {
-      FinanceUtils.setValidation(targetYearsEl, false, 'Target term is required');
+    ['extraPayment', 'targetYears'].forEach((id) => FinanceUtils.clearError(document.getElementById(id)));
+    if (!this.validateLoanDetails()) {
+      bootstrap.Collapse.getOrCreateInstance(this.loanDetailsSection, { toggle: false }).show();
       return;
     }
-    if (targetYears >= d.termYears) {
-      FinanceUtils.setValidation(targetYearsEl, false, `Target must be less than the original term of ${d.termYears} years`);
+    if (!FinanceUtils.validate([{ id: 'targetYears', label: 'the target years', positive: true }])) return;
+
+    const { principal, annualRate, termYears, frequency } = this.getLoanDetails();
+    const targetYears = FinanceUtils.read('targetYears');
+    if (targetYears >= termYears) {
+      const input = document.getElementById('targetYears');
+      FinanceUtils.setError(input, `Target must be less than the original term of ${termYears} years`);
+      input.focus();
       return;
     }
-    FinanceUtils.setValidation(targetYearsEl, true);
 
-    const { principal, annualRate, termYears, frequency } = d;
-    const monthlyRate = annualRate / 100 / 12;
-    const totalMonths = termYears * 12;
-    const targetMonths = targetYears * 12;
+    const totalMonths = Math.round(termYears * 12);
+    const targetMonths = Math.round(targetYears * 12);
+    const basePayment = LoanMaths.monthlyPayment(principal, annualRate / 100, totalMonths);
+    const targetPayment = LoanMaths.monthlyPayment(principal, annualRate / 100, targetMonths);
 
-    const baseMonthlyPayment = this.calcBasePayment(principal, monthlyRate, totalMonths);
-    const targetMonthlyPayment = this.calcBasePayment(principal, monthlyRate, targetMonths);
-    const extraMonthly = targetMonthlyPayment - baseMonthlyPayment;
-
-    const base = this.simulateLoan(principal, monthlyRate, baseMonthlyPayment);
-    const target = this.simulateLoan(principal, monthlyRate, targetMonthlyPayment);
-
-    const monthsSaved = base.months - target.months;
-    const interestSaved = base.totalInterest - target.totalInterest;
+    const base = this.simulateLoan(principal, annualRate, basePayment, totalMonths);
+    const target = this.simulateLoan(principal, annualRate, targetPayment, targetMonths);
 
     this.displayTargetResults({
       frequency,
-      basePayment: this.toFrequency(baseMonthlyPayment, frequency),
-      targetPayment: this.toFrequency(targetMonthlyPayment, frequency),
-      extraPerPeriod: this.toFrequency(extraMonthly, frequency),
+      basePayment: LoanMaths.fromMonthly(basePayment, frequency),
+      targetPayment: LoanMaths.fromMonthly(targetPayment, frequency),
+      extraPerPeriod: LoanMaths.fromMonthly(targetPayment - basePayment, frequency),
       originalMonths: base.months,
       targetMonths: target.months,
       targetYears,
-      monthsSaved,
+      monthsSaved: base.months - target.months,
       originalInterest: base.totalInterest,
       targetInterest: target.totalInterest,
-      interestSaved
+      interestSaved: base.totalInterest - target.totalInterest
     });
-    this.collapseLoanDetails();
+    this.showResults();
   }
 
   formatMonths(months) {
@@ -234,7 +196,7 @@ class RepayEarlierCalculator {
   }
 
   buildScheduleRows(baseSchedule, extraSchedule) {
-    // Merge by year — base may have more years than extra (loan paid off sooner)
+    // Merge by year. The base schedule may run longer than the extra one.
     const maxYear = Math.max(
       baseSchedule[baseSchedule.length - 1].year,
       extraSchedule[extraSchedule.length - 1].year
@@ -248,7 +210,7 @@ class RepayEarlierCalculator {
       const e = extraMap[y];
       const balanceDiff = b && e ? b.closingBalance - e.closingBalance : null;
 
-      const baseBalance = b ? FinanceUtils.formatCurrency(b.closingBalance) : '<span class="text-muted">—</span>';
+      const baseBalance = b ? FinanceUtils.formatCurrency(b.closingBalance) : '<span class="text-muted">n/a</span>';
       const extraBalance = e
         ? (e.closingBalance <= 0.01
             ? '<span class="text-success fw-bold">Paid off</span>'
@@ -259,7 +221,7 @@ class RepayEarlierCalculator {
         ? `<span class="text-success">${FinanceUtils.formatCurrency(balanceDiff)} ahead</span>`
         : (e && e.closingBalance <= 0.01 && b && b.closingBalance > 0.01
             ? `<span class="text-success fw-bold">Done!</span>`
-            : '—');
+            : 'n/a');
 
       const rowClass = e && e.closingBalance <= 0.01 ? 'table-success' : '';
 
@@ -282,7 +244,7 @@ class RepayEarlierCalculator {
       <div class="mt-4">
         <div class="card border-success shadow-sm">
           <div class="card-header bg-success text-white">
-            <h5 class="mb-0"><i class="bi bi-graph-down-arrow"></i> Extra Repayment Impact</h5>
+            <h2 class="h5 mb-0 text-white"><i class="bi bi-graph-down-arrow" aria-hidden="true"></i> Extra Repayment Impact</h2>
           </div>
           <div class="card-body">
 
@@ -349,8 +311,8 @@ class RepayEarlierCalculator {
               </table>
             </div>
 
-            <h6 class="fw-bold mb-2">Year-by-Year Balance</h6>
-            <div class="table-responsive">
+            <h3 class="h6 fw-bold mb-2">Year-by-year balance</h3>
+            <div class="table-responsive table-scroll" tabindex="0" role="region" aria-label="Year-by-year balance">
               <table class="table table-sm table-bordered table-hover">
                 <thead class="table-dark">
                   <tr>
@@ -372,7 +334,6 @@ class RepayEarlierCalculator {
     `;
 
     this.resultsContainer.innerHTML = html;
-    this.resultsContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   displayTargetResults(r) {
@@ -382,7 +343,7 @@ class RepayEarlierCalculator {
       <div class="mt-4">
         <div class="card border-primary shadow-sm">
           <div class="card-header bg-primary text-white">
-            <h5 class="mb-0"><i class="bi bi-flag"></i> Target Payoff Plan</h5>
+            <h2 class="h5 mb-0 text-white"><i class="bi bi-flag" aria-hidden="true"></i> Target Payoff Plan</h2>
           </div>
           <div class="card-body">
 
@@ -455,7 +416,6 @@ class RepayEarlierCalculator {
     `;
 
     this.resultsContainer.innerHTML = html;
-    this.resultsContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 }
 

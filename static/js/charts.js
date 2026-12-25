@@ -50,6 +50,55 @@ const FinanceCharts = {
     this.instances[canvasId] = new Chart(document.getElementById(canvasId), config);
   },
 
+  /** Give a canvas a text alternative for screen readers. */
+  describe(canvasId, text) {
+    const canvas = document.getElementById(canvasId);
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', text);
+  },
+
+  /**
+   * Money values over a run of years, one line per series.
+   * @param {string} canvasId - Canvas element ID
+   * @param {number[]} years - X axis values
+   * @param {Array<{label: string, colour: string, data: number[]}>} series
+   * @param {string} description - Text alternative for the chart
+   */
+  lines(canvasId, years, series, description) {
+    const c = this.colours;
+    this.describe(canvasId, description);
+    this.render(canvasId, {
+      type: 'line',
+      data: {
+        labels: years,
+        datasets: series.map(({ label, colour, data }) => ({
+          label, data, borderColor: colour, backgroundColor: colour,
+          borderWidth: 2, pointRadius: 0, pointHoverRadius: 5
+        }))
+      },
+      options: {
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        scales: {
+          x: this.axis({ title: { display: true, text: 'Year', color: c.text } }),
+          y: this.axis({
+            beginAtZero: true,
+            ticks: { color: c.text, callback: (value) => this.compactMoney.format(value) }
+          })
+        },
+        plugins: {
+          legend: this.legend(),
+          tooltip: {
+            callbacks: {
+              title: (items) => `Year ${items[0].label}`,
+              label: (item) => ` ${item.dataset.label}: ${FinanceUtils.formatCurrency(item.raw)}`
+            }
+          }
+        }
+      }
+    });
+  },
+
   /**
    * Total cost of a loan: one horizontal bar per scenario, stacking the
    * amount borrowed and the interest paid on it, with the total at the bar end.

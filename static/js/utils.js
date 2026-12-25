@@ -3,108 +3,36 @@
  */
 
 const FinanceUtils = {
-  /**
-   * Format a number as currency (AUD)
-   * @param {number|string} amount - The amount to format
-   * @returns {string} Formatted currency string (e.g., "$123,456")
-   */
+  /** Whole-dollar AUD, with the sign before the "$". */
   formatCurrency(amount) {
-    const num = parseFloat(amount);
-    if (isNaN(num)) return '$0';
-    return '$' + Math.round(num).toLocaleString();
+    const num = Math.round(Number(amount));
+    if (!Number.isFinite(num) || num === 0) return '$0';
+    return (num < 0 ? '-$' : '$') + Math.abs(num).toLocaleString('en-AU');
   },
 
   /**
-   * Validate that a value is required, non-empty, and a positive number
-   * @param {any} value - The value to validate
-   * @returns {boolean} True if valid, false otherwise
-   */
-  validateRequired(value) {
-    if (!value || (typeof value === 'string' && value.trim() === '')) {
-      return false;
-    }
-    const num = parseFloat(value);
-    return !isNaN(num) && num > 0;
-  },
-
-  /**
-   * Set validation state on an input element (Bootstrap 5 classes)
-   * @param {HTMLElement} input - The input element
-   * @param {boolean} isValid - Whether the input is valid
-   * @param {string} message - Error message to display (if invalid)
-   */
-  setValidation(input, isValid, message = '') {
-    // Remove existing validation classes
-    input.classList.remove('is-valid', 'is-invalid');
-
-    // Remove existing feedback
-    const existingFeedback = input.parentElement.querySelector('.invalid-feedback');
-    if (existingFeedback) {
-      existingFeedback.remove();
-    }
-
-    if (isValid) {
-      input.classList.add('is-valid');
-    } else {
-      input.classList.add('is-invalid');
-
-      // Add error message if provided
-      if (message) {
-        const feedback = document.createElement('div');
-        feedback.className = 'invalid-feedback';
-        feedback.textContent = message;
-        input.parentElement.appendChild(feedback);
-      }
-    }
-  },
-
-  /**
-   * Clear all validation states from a form
-   * @param {HTMLFormElement} form - The form element
-   */
-  clearValidation(form) {
-    const inputs = form.querySelectorAll('.form-control, .form-select');
-    inputs.forEach(input => {
-      input.classList.remove('is-valid', 'is-invalid');
-    });
-
-    const feedbacks = form.querySelectorAll('.invalid-feedback');
-    feedbacks.forEach(feedback => feedback.remove());
-  },
-
-  /**
-   * Format a number with commas (no currency symbol)
-   * @param {number|string} num - The number to format
-   * @returns {string} Formatted number string
-   */
-  formatNumber(num) {
-    const parsed = parseFloat(num);
-    if (isNaN(parsed)) return '0';
-    return Math.round(parsed).toLocaleString();
-  },
-
-  /**
-   * Thousand-separate a money input as the user types (e.g. 1234567 -> 1,234,567),
-   * keeping the caret after the same digit it was after before reformatting.
-   * The input should be type="text" inputmode="numeric"; read it with parseAmount().
-   * @param {HTMLInputElement} input - The money input element
+   * Thousand-separate a money input as the user types, keeping up to two
+   * decimal places, a leading minus (so validation can reject it) and the caret.
+   * The input should be type="text" inputmode="decimal"; read it with parseAmount().
    */
   attachThousandsSeparator(input) {
+    const significant = /[\d.-]/g;
     const format = () => {
       const caret = input.selectionStart ?? input.value.length;
-      const digitsBeforeCaret = input.value.slice(0, caret).replace(/\D/g, '').length;
-      const digits = input.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
-      const formatted = digits ? Number(digits).toLocaleString('en-AU') : '';
+      const before = (input.value.slice(0, caret).match(significant) || []).length;
+      const raw = input.value.replace(/[^\d.-]/g, '');
+      const sign = raw.startsWith('-') ? '-' : '';
+      const [whole, ...rest] = raw.replace(/-/g, '').split('.');
+      const digits = whole.replace(/^0+(?=\d)/, '');
+      const grouped = digits ? Number(digits).toLocaleString('en-AU') : '';
+      const decimals = rest.length ? '.' + rest.join('').slice(0, 2) : '';
+      input.value = sign + grouped + decimals;
 
       let newCaret = 0;
-      for (let seen = 0; newCaret < formatted.length && seen < digitsBeforeCaret; newCaret++) {
-        if (/\d/.test(formatted[newCaret])) seen++;
+      for (let seen = 0; newCaret < input.value.length && seen < before; newCaret++) {
+        if (/[\d.-]/.test(input.value[newCaret])) seen++;
       }
-
-      input.value = formatted;
-      if (document.activeElement === input) {
-        input.setSelectionRange(newCaret, newCaret);
-      }
+      if (document.activeElement === input) input.setSelectionRange(newCaret, newCaret);
     };
 
     input.addEventListener('input', format);
@@ -112,139 +40,146 @@ const FinanceUtils = {
     if (input.value) format();
   },
 
-  /**
-   * Parse a (possibly thousand-separated) amount, e.g. "500,000" -> 500000
-   * @param {string|number} value - The value to parse
-   * @returns {number} The parsed number, or NaN if it is not a number
-   */
+  /** "1,234.50" -> 1234.5; NaN for blank or anything that is not a number. */
   parseAmount(value) {
-    return parseFloat(String(value).replace(/,/g, ''));
+    const text = String(value).replace(/,/g, '').trim();
+    return text === '' ? NaN : Number(text);
+  },
+
+  /** Read a number or money input; blank gives the fallback. */
+  read(id, fallback = NaN) {
+    const value = this.parseAmount(document.getElementById(id).value);
+    return Number.isNaN(value) ? fallback : value;
+  },
+
+  setError(input, message) {
+    const feedback = document.createElement('div');
+    feedback.className = 'invalid-feedback d-block';
+    feedback.id = `${input.id}-error`;
+    feedback.textContent = message;
+    input.classList.add('is-invalid');
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', feedback.id);
+    input.insertAdjacentElement('afterend', feedback);
+  },
+
+  clearError(input) {
+    input.classList.remove('is-invalid');
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+    document.getElementById(`${input.id}-error`)?.remove();
   },
 
   /**
-   * Format a number as percentage
-   * @param {number|string} num - The number to format (e.g., 0.055 or 5.5)
-   * @param {number} decimals - Number of decimal places (default: 2)
-   * @returns {string} Formatted percentage string (e.g., "5.50%")
+   * Validate number and money fields, showing a message under each bad one and
+   * focusing the first.
+   * @param {Array<{id: string, label: string, positive?: boolean, optional?: boolean,
+   *   max?: number, integer?: boolean}>} rules - zero is allowed unless positive is set
+   * @returns {boolean} True when every field is acceptable
    */
-  formatPercent(num, decimals = 2) {
-    const parsed = parseFloat(num);
-    if (isNaN(parsed)) return '0%';
-    return parsed.toFixed(decimals) + '%';
+  validate(rules) {
+    let firstBad = null;
+    rules.forEach(({ id, label, positive, optional, max, integer }) => {
+      const input = document.getElementById(id);
+      this.clearError(input);
+      const value = this.parseAmount(input.value);
+      let message = '';
+      if (input.value.trim() === '' && !input.validity.badInput) {
+        if (!optional) message = `Enter ${label}`;
+      } else if (!Number.isFinite(value)) {
+        message = `Enter a number for ${label}`;
+      } else if (positive ? value <= 0 : value < 0) {
+        message = `Enter ${label} ${positive ? 'above zero' : 'of zero or more'}`;
+      } else if (max !== undefined && value > max) {
+        message = `Enter ${label} of ${max.toLocaleString('en-AU')} or less`;
+      } else if (integer && !Number.isInteger(value)) {
+        message = `Enter a whole number for ${label}`;
+      }
+      if (message) {
+        this.setError(input, message);
+        firstBad ??= input;
+      }
+    });
+    firstBad?.focus();
+    return firstBad === null;
+  },
+
+  /** Collapse the questions, then bring the results into view and focus them. */
+  showResults(results, section) {
+    const reveal = () => {
+      results.setAttribute('tabindex', '-1');
+      results.focus({ preventScroll: true });
+      results.scrollIntoView({ block: 'start' });
+    };
+    if (section && section.classList.contains('show')) {
+      section.addEventListener('hidden.bs.collapse', reveal, { once: true });
+      bootstrap.Collapse.getOrCreateInstance(section, { toggle: false }).hide();
+    } else {
+      reveal();
+    }
   },
 
   /**
-   * URL Parameter & Sharing Functions
+   * Submit handling every calculator shares: show the results on success and
+   * clear stale ones on failure.
+   * @param {HTMLFormElement} form
+   * @param {{calculate: () => boolean, results: HTMLElement, section?: HTMLElement,
+   *   clear?: () => void}} options
    */
-
-  /**
-   * Load form values from URL parameters
-   * @param {Array<string>} fieldIds - Array of form field IDs to populate
-   */
-  loadFromUrlParams(fieldIds) {
-    const urlParams = new URLSearchParams(window.location.search);
-
-    fieldIds.forEach(fieldId => {
-      const element = document.getElementById(fieldId);
-      if (!element) return;
-
-      const value = urlParams.get(fieldId);
-      if (value !== null) {
-        element.value = value;
+  bindCalculator(form, { calculate, results, section, clear }) {
+    form.noValidate = true;
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (calculate()) {
+        this.showResults(results, section);
+      } else if (clear) {
+        clear();
+      } else {
+        results.innerHTML = '';
       }
     });
   },
 
   /**
-   * Generate a shareable URL with current form field values
-   * @param {Array<string>} fieldIds - Array of form field IDs to include
-   * @returns {string} URL with query parameters
+   * Fill fields from a shared link. Values live after the "#" so they are never
+   * sent to the server; older "?" links still work.
+   * @returns {boolean} True if the link carried any of these fields
    */
+  loadFromUrl(fieldIds) {
+    const params = new URLSearchParams(window.location.hash.slice(1) || window.location.search);
+    let found = false;
+    fieldIds.forEach((id) => {
+      const element = document.getElementById(id);
+      const value = params.get(id);
+      if (!element || value === null) return;
+      found = true;
+      if (element.options && ![...element.options].some((option) => option.value === value)) return;
+      element.value = value;
+    });
+    return found;
+  },
+
   generateShareUrl(fieldIds) {
     const params = new URLSearchParams();
-
-    fieldIds.forEach(fieldId => {
-      const element = document.getElementById(fieldId);
-      if (!element) return;
-
-      const value = element.value;
-      if (value !== null && value !== '') {
-        params.set(fieldId, value);
-      }
+    fieldIds.forEach((id) => {
+      const value = document.getElementById(id)?.value;
+      if (value) params.set(id, value);
     });
-
-    const baseUrl = window.location.origin + window.location.pathname;
-    const queryString = params.toString();
-
-    return queryString ? `${baseUrl}?${queryString}` : baseUrl;
+    return `${window.location.origin}${window.location.pathname}#${params}`;
   },
 
-  /**
-   * Copy text to clipboard
-   * @param {string} text - Text to copy
-   * @returns {Promise<boolean>} True if successful, false otherwise
-   */
-  async copyToClipboard(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (err) {
-      // Fallback for older browsers
-      const textArea = document.createElement('textarea');
-      textArea.value = text;
-      textArea.style.position = 'fixed';
-      textArea.style.opacity = '0';
-      document.body.appendChild(textArea);
-      textArea.select();
-
-      try {
-        document.execCommand('copy');
-        document.body.removeChild(textArea);
-        return true;
-      } catch (e) {
-        document.body.removeChild(textArea);
-        return false;
-      }
-    }
-  },
-
-  /**
-   * Setup share button functionality
-   * @param {Array<string>} fieldIds - Array of form field IDs to include in share URL
-   * @param {string} buttonId - ID of the share button element
-   */
   setupShareButton(fieldIds, buttonId) {
-    const shareButton = document.getElementById(buttonId);
-    if (!shareButton) {
-      console.warn(`Share button with ID '${buttonId}' not found`);
-      return;
-    }
-
-    shareButton.addEventListener('click', async () => {
-      const shareUrl = FinanceUtils.generateShareUrl(fieldIds);
-      const success = await FinanceUtils.copyToClipboard(shareUrl);
-
-      // Show feedback
-      const originalHtml = shareButton.innerHTML;
-      if (success) {
-        shareButton.innerHTML = '<i class="bi bi-check-circle"></i> Copied!';
-        shareButton.classList.remove('btn-outline-primary');
-        shareButton.classList.add('btn-success');
-
-        setTimeout(() => {
-          shareButton.innerHTML = originalHtml;
-          shareButton.classList.remove('btn-success');
-          shareButton.classList.add('btn-outline-primary');
-        }, 2000);
-      } else {
-        shareButton.innerHTML = '<i class="bi bi-x-circle"></i> Failed';
-        shareButton.classList.add('btn-danger');
-
-        setTimeout(() => {
-          shareButton.innerHTML = originalHtml;
-          shareButton.classList.remove('btn-danger');
-        }, 2000);
+    const button = document.getElementById(buttonId);
+    const original = button.innerHTML;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(this.generateShareUrl(fieldIds));
+        button.innerHTML = '<i class="bi bi-check-circle" aria-hidden="true"></i> Copied';
+      } catch (error) {
+        console.error('Could not copy the link', error);
+        button.innerHTML = '<i class="bi bi-x-circle" aria-hidden="true"></i> Copy failed';
       }
+      setTimeout(() => { button.innerHTML = original; }, 2000);
     });
   }
 };
