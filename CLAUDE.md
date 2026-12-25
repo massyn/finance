@@ -1,8 +1,8 @@
 # Finance Tools
 
 Static site of Australian personal finance calculators. `build.py` renders the Jinja2 templates in
-`templates/` to `dist/`, and the GitHub Actions workflow deploys `dist/` to Cloudflare Pages on every
-push to `main`.
+`templates/` to `dist/`, and the GitHub Actions workflow deploys `dist/` to GitHub Pages
+(https://finance.massyn.net) on every push to `main`.
 
 ## Commands
 
