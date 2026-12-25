@@ -14,9 +14,13 @@ Static site of Australian personal finance calculators. `build.py` renders the J
 ## Layout
 
 - `templates/pages/<tool>.html` holds the form for one calculator; `templates/base.html` holds the
-  shared shell (sidebar, Bootstrap, utilities).
+  shared shell (sidebar, footer disclaimer, metadata, Bootstrap, utilities).
+- The `PAGES` list in `build.py` drives the menu, home page, page titles, descriptions and sitemap. Add a
+  new calculator there.
 - `static/js/calculators/<tool>.js` holds that calculator's logic and results rendering, as one class.
-- `static/js/utils.js` (`FinanceUtils`) holds shared formatting and validation helpers.
+- `static/js/utils.js` (`FinanceUtils`) holds shared formatting, validation, submit handling and share links.
+- `static/js/loan-maths.js` (`LoanMaths`) holds all repayment and amortisation arithmetic.
+- `static/data/stamp-duty.json` holds transfer duty rates by state, with the date they were checked.
 - `static/data/tax.json` holds the tax brackets and the super/Medicare rates per financial year. It is
   injected into pages as `window.TAX_DATA`. Add each new financial year here.
 
@@ -27,7 +31,7 @@ implementation. New and updated calculators follow it.
 
 ### Thousand-separated money inputs
 
-- Money fields are `type="text" inputmode="numeric" autocomplete="off"`, not `type="number"`
+- Money fields are `type="text" inputmode="decimal" autocomplete="off"`, not `type="number"`
   (a number input cannot show separators). Rates, percentages and years stay `type="number"`.
 - Wire each one with `FinanceUtils.attachThousandsSeparator(input)`, which formats any default value
   straight away, then reformats on `input` and keeps the caret after the same digit.
@@ -39,9 +43,9 @@ implementation. New and updated calculators follow it.
 - The form sits in `<div id="..." class="collapse show">` inside the card. The card title is a
   `button.collapse-toggle` with `data-bs-toggle="collapse"` and a `bi-chevron-up` icon; the chevron
   rotation lives in `custom.css`.
-- `calculate()` returns `true` on success and `false` when validation fails. Only on success does the
-  submit handler hide the form with `bootstrap.Collapse.getOrCreateInstance(...).hide()`, so the user
-  sees the results and can reopen the questions from the header.
+- `calculate()` returns `true` on success and `false` when validation (`FinanceUtils.validate`) fails.
+  Wire the form with `FinanceUtils.bindCalculator`, which hides the questions on success, moves focus to
+  the results and clears stale results on failure.
 - Lay the questions out in tidy rows of two or three related fields (`col-md-6` / `col-md-4`).
 
 ### Tabbed Annual / Monthly / Weekly results
@@ -94,6 +98,4 @@ implementation. New and updated calculators follow it.
 - [ ] **Frequency questions**: review whether the investment frequency question on buy-vs-rent and
       investment-options only changes the display; if so, replace it with result tabs.
 - [x] **Shared helper**: thousand-separator formatting and parsing moved into `FinanceUtils`.
-- [ ] **Table height cap**: `custom.css` caps every `.table-responsive` at 500px with an inner scrollbar
-      (the home page opts out with `.table-uncapped`). Decide per calculator whether long tables should
-      scroll inside a box or flow with the page.
+- [x] **Table height cap**: tables flow with the page; only long schedules use `.table-scroll`.

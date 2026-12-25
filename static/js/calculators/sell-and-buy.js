@@ -22,6 +22,8 @@ class SellAndBuyCalculator {
     };
     this.formSection = document.getElementById('propertyDetails');
     this.resultsContainer = document.getElementById('resultsContainer');
+    this.moneyFields = ['salePrice', 'outstandingLoan', 'sellingConveyancerCosts', 'currentRepayment',
+      'purchasePrice', 'buyingConveyancerCosts'];
 
     // Field IDs for URL sharing
     this.shareableFields = [
@@ -37,239 +39,71 @@ class SellAndBuyCalculator {
       'buyingConveyancerCosts'
     ];
 
-    // Load values from URL if present
-    this.loadFromUrl();
-
-    // Attach event listeners
     this.attachEventListeners();
-
-    // Setup share button
-    this.setupSharing();
-  }
-
-  /**
-   * Load form values from URL parameters
-   */
-  loadFromUrl() {
-    // Check if there are any URL parameters
-    const urlParams = new URLSearchParams(window.location.search);
-    const hasParams = urlParams.toString().length > 0;
-
-    // Load the values
-    FinanceUtils.loadFromUrlParams(this.shareableFields);
-
-    // Auto-calculate if URL params were present
-    if (hasParams) {
-      // Small delay to ensure DOM is ready
-      setTimeout(() => {
-        this.calculate();
-      }, 100);
-    }
-  }
-
-  /**
-   * Setup share button functionality
-   */
-  setupSharing() {
     FinanceUtils.setupShareButton(this.shareableFields, 'shareButton');
+
+    // A shared link carries the values, so show its results straight away
+    if (FinanceUtils.loadFromUrl(this.shareableFields)) {
+      this.moneyFields.forEach(field => this.inputs[field].dispatchEvent(new Event('input')));
+      this.buyingForm.requestSubmit();
+    }
   }
 
   attachEventListeners() {
-    // Handle buying form submission (which triggers the calculation)
-    this.buyingForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      this.calculate();
+    FinanceUtils.bindCalculator(this.buyingForm, {
+      calculate: () => this.calculate(),
+      section: this.formSection,
+      results: this.resultsContainer
+    });
+    // Enter in the selling column calculates too
+    this.sellingForm.addEventListener('submit', (event) => event.preventDefault());
+    this.sellingForm.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        this.buyingForm.requestSubmit();
+      }
     });
 
     // Thousand-separate the money fields as the user types
-    ['salePrice', 'outstandingLoan', 'sellingConveyancerCosts', 'currentRepayment',
-      'purchasePrice', 'buyingConveyancerCosts']
-      .forEach(field => FinanceUtils.attachThousandsSeparator(this.inputs[field]));
+    this.moneyFields.forEach(field => FinanceUtils.attachThousandsSeparator(this.inputs[field]));
   }
 
   validate() {
-    let isValid = true;
-    const forms = [this.sellingForm, this.buyingForm];
-
-    // Clear previous validation
-    forms.forEach(form => FinanceUtils.clearValidation(form));
-
-    // Validate sale price
-    if (!FinanceUtils.validateRequired(FinanceUtils.parseAmount(this.inputs.salePrice.value))) {
-      FinanceUtils.setValidation(this.inputs.salePrice, false, 'Sale price is required');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.salePrice, true);
-    }
-
-    // Validate outstanding loan
-    if (!FinanceUtils.validateRequired(FinanceUtils.parseAmount(this.inputs.outstandingLoan.value))) {
-      FinanceUtils.setValidation(this.inputs.outstandingLoan, false, 'Outstanding loan is required');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.outstandingLoan, true);
-    }
-
-    // Validate agent commission
-    if (!FinanceUtils.validateRequired(this.inputs.agentCommission.value)) {
-      FinanceUtils.setValidation(this.inputs.agentCommission, false, 'Agent commission is required');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.agentCommission, true);
-    }
-
-    // Validate purchase price
-    if (!FinanceUtils.validateRequired(FinanceUtils.parseAmount(this.inputs.purchasePrice.value))) {
-      FinanceUtils.setValidation(this.inputs.purchasePrice, false, 'Purchase price is required');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.purchasePrice, true);
-    }
-
-    // Validate interest rate
-    if (!FinanceUtils.validateRequired(this.inputs.interestRate.value)) {
-      FinanceUtils.setValidation(this.inputs.interestRate, false, 'Interest rate is required');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.interestRate, true);
-    }
-
-    // Validate loan term
-    if (!FinanceUtils.validateRequired(this.inputs.loanTerm.value)) {
-      FinanceUtils.setValidation(this.inputs.loanTerm, false, 'Loan term is required');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.loanTerm, true);
-    }
-
-    return isValid;
+    return FinanceUtils.validate([
+      { id: 'salePrice', label: 'the sale price', positive: true },
+      { id: 'outstandingLoan', label: 'the outstanding loan (0 if none)' },
+      { id: 'agentCommission', label: 'the agent commission', max: 100 },
+      { id: 'sellingConveyancerCosts', label: 'the conveyancer costs', optional: true },
+      { id: 'currentRepayment', label: 'the current repayment', optional: true },
+      { id: 'purchasePrice', label: 'the purchase price', positive: true },
+      { id: 'interestRate', label: 'the interest rate', max: 100 },
+      { id: 'loanTerm', label: 'the loan term', positive: true, max: 50 },
+      { id: 'buyingConveyancerCosts', label: 'the conveyancer costs', optional: true }
+    ]);
   }
 
   /**
-   * Calculate stamp duty based on state and property price
+   * Transfer duty on an established home the buyer will live in, without first
+   * home buyer concessions. Rates come from static/data/stamp-duty.json.
    */
   calculateStampDuty(price, state) {
-    const brackets = this.getStampDutyBrackets(state);
+    const rules = window.STAMP_DUTY.states[state];
+    const brackets = rules.concession && price <= rules.concession.up_to
+      ? rules.concession.brackets
+      : rules.brackets;
+    const bracket = brackets.reduce((match, b) => (price > b.over ? b : match), brackets[0]);
+    // Most offices charge per $100 "or part of $100"
+    const hundreds = (value) => Math.ceil(value / 100) * 100;
 
-    for (let bracket of brackets) {
-      if (price <= bracket.max || bracket.max === Infinity) {
-        return bracket.base + (price - bracket.min) * bracket.rate;
-      }
+    if (bracket.quadratic) {
+      const thousands = price / 1000;
+      return bracket.quadratic * thousands * thousands + bracket.linear * thousands;
     }
-
-    return 0;
-  }
-
-  /**
-   * Get stamp duty brackets for each state
-   * Source: State revenue offices (2026 rates for established homes)
-   */
-  getStampDutyBrackets(state) {
-    const brackets = {
-      'NSW': [
-        { min: 0, max: 16000, base: 0, rate: 0.0125 },
-        { min: 16000, max: 32000, base: 200, rate: 0.015 },
-        { min: 32000, max: 85000, base: 440, rate: 0.0175 },
-        { min: 85000, max: 319000, base: 1367.50, rate: 0.035 },
-        { min: 319000, max: 1022000, base: 9557.50, rate: 0.045 },
-        { min: 1022000, max: Infinity, base: 41192.50, rate: 0.055 }
-      ],
-      'VIC': [
-        { min: 0, max: 25000, base: 0, rate: 0.014 },
-        { min: 25000, max: 130000, base: 350, rate: 0.024 },
-        { min: 130000, max: 960000, base: 2870, rate: 0.06 },
-        { min: 960000, max: Infinity, base: 52670, rate: 0.055 }
-      ],
-      'QLD': [
-        { min: 0, max: 5000, base: 0, rate: 0 },
-        { min: 5000, max: 75000, base: 0, rate: 0.015 },
-        { min: 75000, max: 540000, base: 1050, rate: 0.035 },
-        { min: 540000, max: 1000000, base: 17325, rate: 0.045 },
-        { min: 1000000, max: Infinity, base: 38025, rate: 0.0575 }
-      ],
-      'SA': [
-        { min: 0, max: 12000, base: 0, rate: 0.01 },
-        { min: 12000, max: 30000, base: 120, rate: 0.02 },
-        { min: 30000, max: 50000, base: 480, rate: 0.03 },
-        { min: 50000, max: 100000, base: 1080, rate: 0.035 },
-        { min: 100000, max: 200000, base: 2830, rate: 0.04 },
-        { min: 200000, max: 250000, base: 6830, rate: 0.045 },
-        { min: 250000, max: 300000, base: 9080, rate: 0.05 },
-        { min: 300000, max: 500000, base: 11580, rate: 0.055 },
-        { min: 500000, max: Infinity, base: 22580, rate: 0.0575 }
-      ],
-      'WA': [
-        { min: 0, max: 120000, base: 0, rate: 0.019 },
-        { min: 120000, max: 150000, base: 2280, rate: 0.028 },
-        { min: 150000, max: 360000, base: 3120, rate: 0.039 },
-        { min: 360000, max: 725000, base: 11310, rate: 0.049 },
-        { min: 725000, max: Infinity, base: 29195, rate: 0.051 }
-      ],
-      'TAS': [
-        { min: 0, max: 3000, base: 50, rate: 0 },
-        { min: 3000, max: 25000, base: 50, rate: 0.0175 },
-        { min: 25000, max: 75000, base: 435, rate: 0.025 },
-        { min: 75000, max: 200000, base: 1685, rate: 0.035 },
-        { min: 200000, max: 375000, base: 6060, rate: 0.04 },
-        { min: 375000, max: 725000, base: 13060, rate: 0.0425 },
-        { min: 725000, max: Infinity, base: 27935, rate: 0.045 }
-      ],
-      'ACT': [
-        { min: 0, max: 200000, base: 0, rate: 0 },
-        { min: 200000, max: 300000, base: 0, rate: 0.0122 },
-        { min: 300000, max: 500000, base: 1220, rate: 0.0298 },
-        { min: 500000, max: 750000, base: 7180, rate: 0.0405 },
-        { min: 750000, max: 1000000, base: 17305, rate: 0.0455 },
-        { min: 1000000, max: 1455000, base: 28680, rate: 0.0495 },
-        { min: 1455000, max: Infinity, base: 51202.50, rate: 0.059 }
-      ],
-      'NT': [
-        { min: 0, max: 525000, base: 0, rate: 0 },
-        { min: 525000, max: 3000000, base: 0, rate: 0.0495 },
-        { min: 3000000, max: 5000000, base: 122512.50, rate: 0.0545 },
-        { min: 5000000, max: Infinity, base: 231512.50, rate: 0.059 }
-      ]
-    };
-
-    return brackets[state] || brackets['NSW'];
-  }
-
-  /**
-   * Calculate transfer/registration fees
-   * This is a simplified estimate - actual fees vary by state and circumstance
-   */
-  calculateTransferFees(state) {
-    const fees = {
-      'NSW': 150,
-      'VIC': 110,
-      'QLD': 200,
-      'SA': 180,
-      'WA': 170,
-      'TAS': 150,
-      'ACT': 440,
-      'NT': 150
-    };
-
-    return fees[state] || 150;
-  }
-
-  /**
-   * Calculate monthly loan payment using standard mortgage formula
-   */
-  calculateMonthlyPayment(principal, annualRate, years) {
-    const monthlyRate = annualRate / 12;
-    const numberOfPayments = years * 12;
-
-    if (monthlyRate === 0) {
-      return principal / numberOfPayments;
-    }
-
-    return (principal * monthlyRate * Math.pow(1 + monthlyRate, numberOfPayments)) /
-           (Math.pow(1 + monthlyRate, numberOfPayments) - 1);
+    if (bracket.flat) return hundreds(price) * bracket.flat;
+    return Math.max(rules.minimum || 0, bracket.base + hundreds(price - bracket.over) * bracket.rate);
   }
 
   calculate() {
-    // Validate inputs
     if (!this.validate()) {
       return false;
     }
@@ -295,7 +129,7 @@ class SellAndBuyCalculator {
 
     // Calculate buying costs
     const stampDuty = this.calculateStampDuty(purchasePrice, state);
-    const transferFees = this.calculateTransferFees(state);
+    const transferFees = window.STAMP_DUTY.states[state].transfer_fee;
     const totalBuyingCosts = stampDuty + transferFees + buyingConveyancerCosts;
 
     // Calculate new loan amount
@@ -303,7 +137,7 @@ class SellAndBuyCalculator {
     const newLoanAmount = Math.max(0, purchasePrice + totalBuyingCosts - deposit);
 
     // Calculate monthly payment
-    const monthlyPayment = this.calculateMonthlyPayment(newLoanAmount, interestRate, loanTerm);
+    const monthlyPayment = LoanMaths.monthlyPayment(newLoanAmount, interestRate, Math.round(loanTerm * 12));
 
     // Calculate deltas
     const loanDelta = newLoanAmount - outstandingLoan;
@@ -339,9 +173,6 @@ class SellAndBuyCalculator {
       loanTerm
     });
 
-    // Collapse the questions so the results take focus (also when loaded from
-    // a shared link); the header reopens them
-    bootstrap.Collapse.getOrCreateInstance(this.formSection).hide();
     return true;
   }
 
@@ -352,7 +183,7 @@ class SellAndBuyCalculator {
     let html = `
       <div class="card mt-4 border-primary shadow">
         <div class="card-body">
-          <h5 class="card-title text-primary mb-4"><i class="bi bi-clipboard-data"></i> Quick Snapshot</h5>
+          <h2 class="card-title h5 text-primary mb-4"><i class="bi bi-clipboard-data" aria-hidden="true"></i> Quick snapshot</h2>
 
           <!-- Quick Summary Table -->
           <div class="table-responsive mb-4">
@@ -418,11 +249,11 @@ class SellAndBuyCalculator {
           </div>
 
           <hr class="my-4">
-          <h5 class="text-secondary mb-3"><i class="bi bi-file-earmark-text"></i> Detailed Breakdown</h5>
+          <h2 class="h5 text-secondary mb-3"><i class="bi bi-file-earmark-text"></i> Detailed breakdown</h2>
 
           <!-- Selling Summary -->
           <div class="mb-4">
-            <h6 class="text-danger"><i class="bi bi-house-dash"></i> Sale Proceeds</h6>
+            <h3 class="h6 text-danger"><i class="bi bi-house-dash"></i> Sale proceeds</h3>
             <div class="table-responsive">
               <table class="table table-sm">
                 <tbody>
@@ -453,7 +284,7 @@ class SellAndBuyCalculator {
 
           <!-- Buying Summary -->
           <div class="mb-4">
-            <h6 class="text-success"><i class="bi bi-house-add"></i> New Purchase (${results.state})</h6>
+            <h3 class="h6 text-success"><i class="bi bi-house-add"></i> New Purchase (${results.state})</h3>
             <div class="table-responsive">
               <table class="table table-sm">
                 <tbody>
@@ -492,7 +323,7 @@ class SellAndBuyCalculator {
 
           <!-- Loan Comparison -->
           <div class="mb-4">
-            <h6 class="text-primary"><i class="bi bi-arrow-left-right"></i> Loan Comparison</h6>
+            <h3 class="h6 text-primary"><i class="bi bi-arrow-left-right"></i> Loan comparison</h3>
             <div class="table-responsive">
               <table class="table table-striped">
                 <thead>
@@ -545,20 +376,20 @@ class SellAndBuyCalculator {
 
           <!-- Key Insights -->
           <div class="alert alert-info">
-            <h6 class="alert-heading"><i class="bi bi-info-circle"></i> Key Insights</h6>
+            <h3 class="h6 alert-heading"><i class="bi bi-info-circle" aria-hidden="true"></i> Key points</h3>
             <ul class="mb-0">
               <li>Your net proceeds from the sale are <strong>${FinanceUtils.formatCurrency(results.netFromSale)}</strong></li>
               <li>Your new loan will be <strong>${FinanceUtils.formatCurrency(results.newLoanAmount)}</strong> over ${results.loanTerm} years at ${(results.interestRate * 100).toFixed(2)}%</li>
               ${results.deposit >= (results.purchasePrice + results.totalBuyingCosts)
-                ? '<li class="text-success"><strong>Great news!</strong> You can purchase the property without a mortgage.</li>'
+                ? '<li class="text-success">The sale covers the purchase, so no new loan is needed.</li>'
                 : `<li>Monthly repayment will be <strong>${FinanceUtils.formatCurrency(results.monthlyPayment)}</strong></li>`
               }
               ${loanIncreased
-                ? `<li class="text-warning">Your loan will increase by <strong>${FinanceUtils.formatCurrency(results.loanDelta)}</strong></li>`
+                ? `<li>Your loan will increase by <strong>${FinanceUtils.formatCurrency(results.loanDelta)}</strong></li>`
                 : `<li class="text-success">Your loan will decrease by <strong>${FinanceUtils.formatCurrency(Math.abs(results.loanDelta))}</strong></li>`
               }
               ${results.repaymentDelta !== null && repaymentIncreased
-                ? `<li class="text-warning">Your monthly repayments will increase by <strong>${FinanceUtils.formatCurrency(results.repaymentDelta)}</strong></li>`
+                ? `<li>Your monthly repayments will increase by <strong>${FinanceUtils.formatCurrency(results.repaymentDelta)}</strong></li>`
                 : results.repaymentDelta !== null && !repaymentIncreased
                 ? `<li class="text-success">Your monthly repayments will decrease by <strong>${FinanceUtils.formatCurrency(Math.abs(results.repaymentDelta))}</strong></li>`
                 : ''
@@ -569,9 +400,9 @@ class SellAndBuyCalculator {
           <!-- Additional Costs Note -->
           <div class="alert alert-secondary">
             <small>
-              <strong>Note:</strong> This calculation includes stamp duty, transfer fees, and conveyancing costs but does not include other costs such as:
-              building and pest inspections, removalist costs, or any loan application fees.
-              Please consult with your financial advisor for a complete cost analysis.
+              <strong>Note:</strong> Stamp duty uses ${window.STAMP_DUTY.as_at} rates for an established home you will live in,
+              without first home buyer or other concessions that need more detail. Transfer fees are a rough estimate.
+              Building and pest inspections, removalists and loan application fees are not included.
             </small>
           </div>
         </div>

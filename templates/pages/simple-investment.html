@@ -1,18 +1,16 @@
 {% extends 'base.html' %}
 
-{% block title %}Simple Investment Calculator - Finance Tools{% endblock %}
-
 {% block content %}
 <div class="row">
     <div class="col-12 col-lg-10 col-xl-8 mx-auto">
-        <h2 class="text-center mb-4">Simple Investment Calculator</h2>
+        <h1 class="text-center mb-4">Simple Investment</h1>
 
         <div class="card border-primary shadow-sm">
             <div class="card-body bg-light">
                 <button type="button" class="collapse-toggle btn btn-link p-0 w-100 d-flex justify-content-between align-items-center text-decoration-none"
                         data-bs-toggle="collapse" data-bs-target="#investmentDetails"
                         aria-expanded="true" aria-controls="investmentDetails">
-                    <h5 class="card-title text-primary mb-0">Investment Details</h5>
+                    <span class="h5 card-title text-primary mb-0">Investment Details</span>
                     <i class="bi bi-chevron-up text-primary"></i>
                 </button>
                 <div id="investmentDetails" class="collapse show">
@@ -20,22 +18,22 @@
                     <div class="row">
                         <div class="col-12 col-md-4">
                             <div class="mb-3">
-                                <label class="form-label fw-bold text-dark">Monthly Savings Amount ($) *</label>
-                                <input type="text" inputmode="numeric" id="monthlyAmount" autocomplete="off" class="form-control form-control-lg"
+                                <label class="form-label fw-bold text-dark" for="monthlyAmount">Monthly Savings Amount ($) *</label>
+                                <input type="text" inputmode="decimal" id="monthlyAmount" autocomplete="off" class="form-control form-control-lg"
                                        value="100" placeholder="e.g., 100">
                             </div>
                         </div>
                         <div class="col-12 col-md-4">
                             <div class="mb-3">
-                                <label class="form-label fw-bold text-dark">Investment Period (years) *</label>
+                                <label class="form-label fw-bold text-dark" for="investmentYears">Investment Period (years) *</label>
                                 <input type="number" id="investmentYears" class="form-control form-control-lg"
-                                       value="30" placeholder="e.g., 30">
+                                       value="30" placeholder="e.g., 30" step="any">
                             </div>
                         </div>
                         <div class="col-12 col-md-4">
                             <div class="mb-3">
-                                <label class="form-label fw-bold text-dark">Expected Annual Return (%) *</label>
-                                <input type="number" id="annualReturn" step="0.1" class="form-control form-control-lg"
+                                <label class="form-label fw-bold text-dark" for="annualReturn">Expected Annual Return (%) *</label>
+                                <input type="number" id="annualReturn" step="any" class="form-control form-control-lg"
                                        value="4" placeholder="e.g., 4.0">
                             </div>
                         </div>

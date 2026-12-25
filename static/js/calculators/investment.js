@@ -20,13 +20,10 @@ class InvestmentCalculator {
   }
 
   attachEventListeners() {
-    // Handle form submission
-    this.form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      if (this.calculate()) {
-        // Collapse the questions so the results take focus; the header reopens them
-        bootstrap.Collapse.getOrCreateInstance(this.formSection).hide();
-      }
+    FinanceUtils.bindCalculator(this.form, {
+      calculate: () => this.calculate(),
+      section: this.formSection,
+      results: this.resultsContainer
     });
 
     // Thousand-separate the savings amount as the user types
@@ -34,40 +31,14 @@ class InvestmentCalculator {
   }
 
   validate() {
-    let isValid = true;
-
-    // Validate monthly amount
-    if (!FinanceUtils.validateRequired(FinanceUtils.parseAmount(this.inputs.monthlyAmount.value))) {
-      FinanceUtils.setValidation(this.inputs.monthlyAmount, false, 'Monthly amount is required and must be a positive number');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.monthlyAmount, true);
-    }
-
-    // Validate investment years
-    if (!FinanceUtils.validateRequired(this.inputs.investmentYears.value)) {
-      FinanceUtils.setValidation(this.inputs.investmentYears, false, 'Investment years is required and must be a positive number');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.investmentYears, true);
-    }
-
-    // Validate annual return
-    if (!FinanceUtils.validateRequired(this.inputs.annualReturn.value)) {
-      FinanceUtils.setValidation(this.inputs.annualReturn, false, 'Annual return is required and must be a positive number');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.annualReturn, true);
-    }
-
-    return isValid;
+    return FinanceUtils.validate([
+      { id: 'monthlyAmount', label: 'the monthly amount', positive: true },
+      { id: 'investmentYears', label: 'the number of years', positive: true, max: 80 },
+      { id: 'annualReturn', label: 'the annual return', max: 100 }
+    ]);
   }
 
   calculate() {
-    // Clear previous validation
-    FinanceUtils.clearValidation(this.form);
-
-    // Validate inputs
     if (!this.validate()) {
       return false;
     }
@@ -77,23 +48,19 @@ class InvestmentCalculator {
     const years = parseFloat(this.inputs.investmentYears.value);
     const returnRate = parseFloat(this.inputs.annualReturn.value) / 100;
     const monthlyRate = returnRate / 12;
-    const totalMonths = years * 12;
+    const totalMonths = Math.round(years * 12);
 
     // Calculate total amount saved (principal)
     const totalSaved = monthly * totalMonths;
 
-    // Calculate simple return (each monthly payment earns simple interest for its time invested)
-    let simpleReturn = 0;
-    for (let month = 1; month <= totalMonths; month++) {
-      const monthsRemaining = totalMonths - month + 1;
-      const yearsRemaining = monthsRemaining / 12;
-      simpleReturn += monthly * returnRate * yearsRemaining;
-    }
+    // Simple return: each monthly deposit earns simple interest for the months it is invested
+    const simpleReturn = monthly * (returnRate / 12) * totalMonths * (totalMonths + 1) / 2;
     const totalWithSimpleReturn = totalSaved + simpleReturn;
 
-    // Calculate compound return using future value of annuity formula
-    // FV = PMT * [((1 + r)^n - 1) / r]
-    const futureValue = monthly * (Math.pow(1 + monthlyRate, totalMonths) - 1) / monthlyRate;
+    // Compound return: future value of an annuity, FV = PMT * ((1 + r)^n - 1) / r
+    const futureValue = monthlyRate === 0
+      ? totalSaved
+      : monthly * (Math.pow(1 + monthlyRate, totalMonths) - 1) / monthlyRate;
     const compoundReturn = futureValue - totalSaved;
 
     // Display results
@@ -122,12 +89,11 @@ class InvestmentCalculator {
             <div class="alert alert-info mb-3">
               <small>
                 <strong>Important:</strong> This calculator provides estimates based on consistent monthly contributions
-                and assumed annual returns. Actual investment returns vary and past performance doesn't guarantee future results.
-                Consider consulting with a financial advisor for personalized investment advice.
+                and assumed annual returns. Actual returns vary, and past performance does not guarantee future results.
               </small>
             </div>
 
-            <h5>Investment Summary</h5>
+            <h2 class="h5">Investment Summary</h2>
             <div class="table-responsive">
               <table class="table table-striped">
                 <thead class="table-success">
@@ -193,8 +159,8 @@ class InvestmentCalculator {
               <div class="col-12 col-md-3">
                 <div class="card border-warning">
                   <div class="card-body text-center">
-                    <h6 class="card-title">Total Saved</h6>
-                    <h4 class="text-warning">${FinanceUtils.formatCurrency(results.totalSaved)}</h4>
+                    <h3 class="card-title h6">Total Saved</h3>
+                    <p class="h4">${FinanceUtils.formatCurrency(results.totalSaved)}</p>
                     <small class="text-muted">Your contributions</small>
                   </div>
                 </div>
@@ -202,8 +168,8 @@ class InvestmentCalculator {
               <div class="col-12 col-md-3">
                 <div class="card border-info">
                   <div class="card-body text-center">
-                    <h6 class="card-title">Simple Returns</h6>
-                    <h4 class="text-info">${FinanceUtils.formatCurrency(results.totalWithSimpleReturn)}</h4>
+                    <h3 class="card-title h6">Simple Returns</h3>
+                    <p class="h4">${FinanceUtils.formatCurrency(results.totalWithSimpleReturn)}</p>
                     <small class="text-muted">Without compounding</small>
                   </div>
                 </div>
@@ -211,8 +177,8 @@ class InvestmentCalculator {
               <div class="col-12 col-md-3">
                 <div class="card border-success">
                   <div class="card-body text-center">
-                    <h6 class="card-title">Compound Returns</h6>
-                    <h4 class="text-success">${FinanceUtils.formatCurrency(results.futureValue)}</h4>
+                    <h3 class="card-title h6">Compound Returns</h3>
+                    <p class="h4 text-success">${FinanceUtils.formatCurrency(results.futureValue)}</p>
                     <small class="text-muted">With compounding</small>
                   </div>
                 </div>
@@ -220,8 +186,8 @@ class InvestmentCalculator {
               <div class="col-12 col-md-3">
                 <div class="card border-primary">
                   <div class="card-body text-center">
-                    <h6 class="card-title">Compound Advantage</h6>
-                    <h4 class="text-primary">${FinanceUtils.formatCurrency(results.compoundAdvantage)}</h4>
+                    <h3 class="card-title h6">Compound Advantage</h3>
+                    <p class="h4 text-primary">${FinanceUtils.formatCurrency(results.compoundAdvantage)}</p>
                     <small class="text-muted">Extra from compounding</small>
                   </div>
                 </div>
@@ -229,10 +195,10 @@ class InvestmentCalculator {
             </div>
 
             <div class="alert alert-success mt-4">
-              <h6><i class="bi bi-lightbulb"></i> Key Investment Insights:</h6>
+              <h3 class="h6"><i class="bi bi-lightbulb" aria-hidden="true"></i> Key points</h3>
               <ul class="mb-0">
                 <li>
-                  <strong>Time is powerful:</strong> Over ${results.years} years, compound interest adds
+                  <strong>Compounding:</strong> Over ${results.years} years, compound interest adds
                   ${FinanceUtils.formatCurrency(results.compoundAdvantage)} to your returns
                 </li>
                 <li>
@@ -244,8 +210,7 @@ class InvestmentCalculator {
                   grows to ${growthMultiplier}x its original value
                 </li>
                 <li>
-                  <strong>Annual compound growth:</strong> Each year your investment grows by approximately
-                  ${(results.returnRate * 100).toFixed(1)}%
+                  <strong>Return assumed:</strong> ${(results.returnRate * 100).toFixed(1)}% a year, compounded monthly
                 </li>
               </ul>
             </div>

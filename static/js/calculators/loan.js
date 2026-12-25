@@ -1,6 +1,6 @@
 /**
  * Loan Repayment
- * Calculates loan payments, amortization schedules, and extra payment impacts
+ * Calculates loan payments, amortisation schedules, and extra payment impacts
  */
 
 class LoanCalculator {
@@ -23,12 +23,23 @@ class LoanCalculator {
   }
 
   attachEventListeners() {
-    // Handle form submission
-    this.form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      if (this.calculate()) {
-        // Collapse the questions so the results take focus; the header reopens them
-        bootstrap.Collapse.getOrCreateInstance(this.formSection).hide();
+    FinanceUtils.bindCalculator(this.form, {
+      calculate: () => this.calculate(),
+      section: this.formSection,
+      results: this.resultsContainer
+    });
+
+    this.resultsContainer.addEventListener('click', (event) => {
+      const extra = event.target.closest('[data-extra]');
+      if (extra) {
+        this.inputs.extraPayment.value = extra.dataset.extra;
+        this.inputs.extraPayment.dispatchEvent(new Event('input'));
+        this.form.requestSubmit();
+      }
+      const more = event.target.closest('[data-show-all]');
+      if (more) {
+        this.resultsContainer.querySelectorAll('tr.d-none').forEach((row) => row.classList.remove('d-none'));
+        more.remove();
       }
     });
 
@@ -48,211 +59,62 @@ class LoanCalculator {
   }
 
   validate() {
-    let isValid = true;
+    return FinanceUtils.validate([
+      { id: 'loanAmount', label: 'the loan amount', positive: true },
+      { id: 'interestRate', label: 'the interest rate', max: 100 },
+      { id: 'loanTerm', label: 'the loan term', positive: true, max: 50 },
+      { id: 'extraPayment', label: 'the extra payment', optional: true }
+    ]);
+  }
 
-    // Validate loan amount
-    if (!FinanceUtils.validateRequired(FinanceUtils.parseAmount(this.inputs.loanAmount.value))) {
-      FinanceUtils.setValidation(this.inputs.loanAmount, false, 'Loan amount is required and must be a positive number');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.loanAmount, true);
-    }
-
-    // Validate interest rate
-    if (!FinanceUtils.validateRequired(this.inputs.interestRate.value)) {
-      FinanceUtils.setValidation(this.inputs.interestRate, false, 'Interest rate is required and must be a positive number');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.interestRate, true);
-    }
-
-    // Validate loan term
-    if (!FinanceUtils.validateRequired(this.inputs.loanTerm.value)) {
-      FinanceUtils.setValidation(this.inputs.loanTerm, false, 'Loan term is required and must be a positive number');
-      isValid = false;
-    } else {
-      FinanceUtils.setValidation(this.inputs.loanTerm, true);
-    }
-
-    return isValid;
+  /** Standard schedule, and one with a monthly extra added to the repayment. */
+  project(principal, annualRate, months, monthlyExtra) {
+    const payment = LoanMaths.monthlyPayment(principal, annualRate, months);
+    const schedule = LoanMaths.amortise(principal, annualRate, payment, months);
+    const interest = LoanMaths.totalInterest(schedule);
+    const extraSchedule = LoanMaths.amortise(principal, annualRate, payment + monthlyExtra, months);
+    const extraInterest = LoanMaths.totalInterest(extraSchedule);
+    return {
+      payment, schedule, interest, extraSchedule, extraInterest,
+      interestSaved: interest - extraInterest,
+      yearsSaved: (schedule.length - extraSchedule.length) / 12
+    };
   }
 
   calculate() {
-    // Clear previous validation
-    FinanceUtils.clearValidation(this.form);
-
-    // Validate inputs
     if (!this.validate()) {
       return false;
     }
 
-    // Parse input values
-    const principal = FinanceUtils.parseAmount(this.inputs.loanAmount.value);
-    const annualRate = parseFloat(this.inputs.interestRate.value) / 100;
-    const monthlyRate = annualRate / 12;
-    const numberOfPayments = parseFloat(this.inputs.loanTerm.value) * 12;
-    const extra = FinanceUtils.parseAmount(this.inputs.extraPayment.value) || 0;
-    const isWeekly = this.inputs.paymentFrequency.value === 'weekly';
+    const principal = FinanceUtils.read('loanAmount');
+    const annualRate = FinanceUtils.read('interestRate') / 100;
+    const loanTerm = FinanceUtils.read('loanTerm');
+    const months = Math.round(loanTerm * 12);
+    const extra = FinanceUtils.read('extraPayment', 0);
+    const frequency = this.inputs.paymentFrequency.value;
 
-    // Calculate monthly payment using standard mortgage formula
-    const monthlyPayment = (principal * monthlyRate * Math.pow(1 + monthlyRate, numberOfPayments)) /
-                          (Math.pow(1 + monthlyRate, numberOfPayments) - 1);
+    const run = this.project(principal, annualRate, months, LoanMaths.toMonthly(extra, frequency));
+    const suggestion = this.project(principal, annualRate, months, LoanMaths.toMonthly(100, frequency));
 
-    // The schedule runs monthly. The extra payment is entered per selected
-    // period, so convert a weekly extra to its monthly equivalent (x 52 / 12).
-    const displayPayment = isWeekly ? monthlyPayment / (52/12) : monthlyPayment;
-    const displayExtra = extra;
-    const monthlyExtra = isWeekly ? extra * (52/12) : extra;
-
-    // Calculate totals
-    const totalAmount = monthlyPayment * numberOfPayments;
-    const totalInterest = totalAmount - principal;
-
-    // Generate amortization schedules
-    const amortizationSchedule = this.calculateAmortization(principal, monthlyRate, monthlyPayment, numberOfPayments);
-
-    let extraResults = null;
-    if (extra > 0) {
-      extraResults = this.calculateWithExtra(
-        principal,
-        monthlyRate,
-        monthlyPayment,
-        numberOfPayments,
-        monthlyExtra,
-        totalInterest,
-        displayExtra,
-        isWeekly
-      );
-    }
-
-    // Display results
     this.displayResults({
-      monthlyPayment: Math.round(monthlyPayment),
-      displayPayment: Math.round(displayPayment),
-      totalAmount: Math.round(totalAmount),
-      totalInterest: Math.round(totalInterest),
-      amortizationSchedule,
-      paymentFrequency: this.inputs.paymentFrequency.value,
+      displayPayment: LoanMaths.fromMonthly(run.payment, frequency),
+      totalAmount: principal + run.interest,
+      totalInterest: run.interest,
+      amortizationSchedule: run.schedule,
+      paymentFrequency: frequency,
       loanAmount: principal,
-      loanTerm: parseFloat(this.inputs.loanTerm.value),
-      extraResults
+      loanTerm,
+      suggestion,
+      extraResults: extra > 0 ? {
+        totalInterestWithExtra: run.extraInterest,
+        interestSaved: run.interestSaved,
+        yearsSaved: run.yearsSaved.toFixed(1),
+        displayExtra: extra,
+        extraAmortizationSchedule: run.extraSchedule
+      } : null
     });
 
     return true;
-  }
-
-  calculateAmortization(principal, monthlyRate, monthlyPayment, numberOfPayments) {
-    const schedule = [];
-    let balance = principal;
-
-    for (let month = 1; month <= numberOfPayments; month++) {
-      const interestPayment = balance * monthlyRate;
-      const principalPayment = monthlyPayment - interestPayment;
-      balance -= principalPayment;
-
-      schedule.push({
-        month,
-        payment: monthlyPayment,
-        principal: principalPayment,
-        interest: interestPayment,
-        balance: Math.max(0, balance)
-      });
-
-      if (balance <= 0) break;
-    }
-
-    return schedule;
-  }
-
-  calculateWithExtra(principal, monthlyRate, monthlyPayment, numberOfPayments, extra, totalInterest, displayExtra, isWeekly) {
-    let extraBalance = principal;
-    let totalInterestWithExtra = 0;
-    let extraPaymentsMonth = 0;
-    const extraAmortizationSchedule = [];
-
-    for (let month = 1; month <= numberOfPayments; month++) {
-      if (extraBalance > 0) {
-        const extraInterestPayment = extraBalance * monthlyRate;
-        const extraPrincipalPayment = monthlyPayment - extraInterestPayment;
-        const totalExtraPrincipal = extraPrincipalPayment + extra;
-
-        extraBalance -= totalExtraPrincipal;
-        totalInterestWithExtra += extraInterestPayment;
-        extraPaymentsMonth = month;
-
-        if (extraBalance <= 0) {
-          extraBalance = 0;
-        }
-
-        extraAmortizationSchedule.push({
-          month,
-          payment: monthlyPayment + extra,
-          principal: totalExtraPrincipal,
-          interest: extraInterestPayment,
-          balance: Math.max(0, extraBalance)
-        });
-
-        if (extraBalance <= 0) break;
-      }
-    }
-
-    const yearsSaved = (numberOfPayments - extraPaymentsMonth) / 12;
-    const interestSaved = totalInterest - totalInterestWithExtra;
-
-    return {
-      totalInterestWithExtra: Math.round(totalInterestWithExtra),
-      interestSaved: Math.round(interestSaved),
-      yearsSaved: yearsSaved.toFixed(1),
-      displayExtra: Math.round(displayExtra),
-      extraAmortizationSchedule,
-      extraPaymentsMonth
-    };
-  }
-
-  calculateSuggestion() {
-    const principal = FinanceUtils.parseAmount(this.inputs.loanAmount.value);
-    const annualRate = parseFloat(this.inputs.interestRate.value) / 100;
-    const monthlyRate = annualRate / 12;
-    const numberOfPayments = parseFloat(this.inputs.loanTerm.value) * 12;
-    const isWeekly = this.inputs.paymentFrequency.value === 'weekly';
-    const extraPaymentAmount = 100;
-
-    const monthlyPayment = (principal * monthlyRate * Math.pow(1 + monthlyRate, numberOfPayments)) /
-                          (Math.pow(1 + monthlyRate, numberOfPayments) - 1);
-
-    const displayExtraAmount = isWeekly ? extraPaymentAmount / (52/12) : extraPaymentAmount;
-    const totalInterest = (monthlyPayment * numberOfPayments) - principal;
-
-    let extraBalance = principal;
-    let totalInterestWithExtra = 0;
-    let extraPaymentsMonth = 0;
-
-    for (let month = 1; month <= numberOfPayments; month++) {
-      if (extraBalance > 0) {
-        const extraInterestPayment = extraBalance * monthlyRate;
-        const extraPrincipalPayment = monthlyPayment - extraInterestPayment;
-        const totalExtraPrincipal = extraPrincipalPayment + extraPaymentAmount;
-
-        extraBalance -= totalExtraPrincipal;
-        totalInterestWithExtra += extraInterestPayment;
-        extraPaymentsMonth = month;
-
-        if (extraBalance <= 0) {
-          extraBalance = 0;
-          break;
-        }
-      }
-    }
-
-    const yearsSaved = (numberOfPayments - extraPaymentsMonth) / 12;
-    const interestSaved = totalInterest - totalInterestWithExtra;
-
-    return {
-      displayExtraAmount,
-      yearsSaved: yearsSaved.toFixed(1),
-      interestSaved,
-      frequency: isWeekly ? 'week' : 'month'
-    };
   }
 
   displayResults(results) {
@@ -263,7 +125,7 @@ class LoanCalculator {
       <div class="mt-4">
         <div class="card">
           <div class="card-body">
-            <h5>Loan Comparison</h5>
+            <h2 class="h5">Loan Comparison</h2>
             <div class="table-responsive">
               <table class="table table-striped">
                 <thead>
@@ -326,22 +188,14 @@ class LoanCalculator {
 
     // Show suggestion if no extra payment
     if (!results.extraResults) {
-      const suggestion = this.calculateSuggestion();
+      const suggestion = results.suggestion;
       html += `
             <div class="alert alert-info">
-              <h6><i class="bi bi-lightbulb"></i> Consider making an extra payment!</h6>
-              <p class="mb-2">By just paying an extra <strong>${FinanceUtils.formatCurrency(suggestion.displayExtraAmount)}</strong> per ${suggestion.frequency}, you could:</p>
-              <div class="row">
-                <div class="col-md-6">
-                  <strong>Save ${suggestion.yearsSaved} years</strong> off your loan
-                </div>
-                <div class="col-md-6">
-                  <strong>Save ${FinanceUtils.formatCurrency(suggestion.interestSaved)}</strong> in interest
-                </div>
-              </div>
-              <small class="text-muted mt-2 d-block">
-                Try entering ${FinanceUtils.formatCurrency(suggestion.displayExtraAmount)} in the "Extra Payment per ${suggestion.frequency === 'week' ? 'Week' : 'Month'}" field above to see the full comparison.
-              </small>
+              <h3 class="h6"><i class="bi bi-lightbulb" aria-hidden="true"></i> Try an extra payment</h3>
+              <p class="mb-2">An extra <strong>$100</strong> per ${frequencyLower} would save
+                <strong>${suggestion.yearsSaved.toFixed(1)} years</strong> and
+                <strong>${FinanceUtils.formatCurrency(suggestion.interestSaved)}</strong> in interest.</p>
+              <button type="button" class="btn btn-outline-primary btn-sm" data-extra="100">Add $100 and recalculate</button>
             </div>
       `;
     }
@@ -353,14 +207,14 @@ class LoanCalculator {
 
         <div class="card mt-3">
           <div class="card-body">
-            <h5>Loan Balance Over Time</h5>
+            <h2 class="h5">Loan Balance Over Time</h2>
             <p class="small text-muted mb-2">How much you still owe at the end of each year.</p>
             <div class="mb-4" style="position: relative; height: 300px;">
               <canvas id="balanceChart" role="img"
                       aria-label="Line chart of the loan balance at the end of each year"></canvas>
             </div>
 
-            <h5>Principal vs Interest Each Year</h5>
+            <h2 class="h5">Principal vs Interest Each Year</h2>
             <p class="small text-muted mb-2">How each year's repayments split between paying down the loan and interest, ${splitScenario}.</p>
             <div style="position: relative; height: 300px;">
               <canvas id="yearlySplitChart" role="img"
@@ -371,8 +225,8 @@ class LoanCalculator {
 
         <div class="card mt-3">
           <div class="card-body">
-            <h5>Amortization Schedule</h5>
-            <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+            <h2 class="h5">Amortisation Schedule</h2>
+            <div class="table-responsive table-scroll" tabindex="0" role="region" aria-label="Amortisation schedule">
               <table class="table table-striped table-sm">
                 <thead>
                   <tr>
@@ -387,12 +241,11 @@ class LoanCalculator {
                 <tbody>
     `;
 
-    // Show first 120 months (10 years)
-    const displayLimit = Math.min(results.amortizationSchedule.length, 120);
-    for (let i = 0; i < displayLimit; i++) {
+    // Every month is rendered; only the first 10 years show until asked
+    for (let i = 0; i < results.amortizationSchedule.length; i++) {
       const row = results.amortizationSchedule[i];
       html += `
-                  <tr>
+                  <tr class="${i >= 120 ? 'd-none' : ''}">
                     <td>${row.month}</td>
                     <td>${FinanceUtils.formatCurrency(row.payment)}</td>
                     <td>${FinanceUtils.formatCurrency(row.principal)}</td>
@@ -415,7 +268,7 @@ class LoanCalculator {
     `;
 
     if (results.amortizationSchedule.length > 120) {
-      html += `<small class="text-muted">Showing first 10 years. Full schedule available on calculation.</small>`;
+      html += `<button type="button" class="btn btn-outline-secondary btn-sm mt-2" data-show-all>Show the full schedule</button>`;
     }
 
     html += `

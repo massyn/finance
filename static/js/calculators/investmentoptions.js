@@ -18,25 +18,17 @@ class InvestmentOptionsCalculator {
         };
         this.resultsContainer = document.getElementById('results');
 
-        // Chart instances
-        this.charts = {
-            summary: null,
-            comparison: null,
-            individual: []
-        };
+        this.formSection = document.getElementById('investmentOptionsDetails');
 
-        // Attach event listeners
         this.attachEventListeners();
     }
 
     attachEventListeners() {
-        // Handle form submission
-        this.form.addEventListener('submit', (e) => {
-            e.preventDefault();
-            if (this.calculate()) {
-                // Collapse the questions so the results take focus; the header reopens them
-                bootstrap.Collapse.getOrCreateInstance(document.getElementById('investmentOptionsDetails')).hide();
-            }
+        FinanceUtils.bindCalculator(this.form, {
+            calculate: () => this.calculate(),
+            section: this.formSection,
+            results: this.resultsContainer,
+            clear: () => { this.resultsContainer.style.display = 'none'; }
         });
 
         // Thousand-separate the investment amount as the user types
@@ -44,32 +36,17 @@ class InvestmentOptionsCalculator {
     }
 
     validate() {
-        let isValid = true;
-
-        // Validate investment amount
-        if (!FinanceUtils.validateRequired(FinanceUtils.parseAmount(this.inputs.investmentAmount.value))) {
-            FinanceUtils.setValidation(this.inputs.investmentAmount, false, 'Investment amount is required and must be positive');
-            isValid = false;
-        } else {
-            FinanceUtils.setValidation(this.inputs.investmentAmount, true);
-        }
-
-        // Validate investment years
-        if (!FinanceUtils.validateRequired(this.inputs.investmentYears.value)) {
-            FinanceUtils.setValidation(this.inputs.investmentYears, false, 'Investment period is required and must be positive');
-            isValid = false;
-        } else {
-            FinanceUtils.setValidation(this.inputs.investmentYears, true);
-        }
-
-        return isValid;
+        return FinanceUtils.validate([
+            { id: 'investmentAmount', label: 'the investment amount', positive: true },
+            { id: 'investmentYears', label: 'the number of years', positive: true, integer: true, max: 80 },
+            { id: 'savingsRate', label: 'the savings rate', max: 100 },
+            { id: 'etfRate', label: 'the ETF return', max: 100 },
+            { id: 'superRate', label: 'the super return', max: 100 },
+            { id: 'marginalTaxRate', label: 'your tax rate', max: 100 }
+        ]);
     }
 
     calculate() {
-        // Clear previous validation
-        FinanceUtils.clearValidation(this.form);
-
-        // Validate inputs
         if (!this.validate()) {
             return false;
         }
@@ -92,28 +69,29 @@ class InvestmentOptionsCalculator {
                 rate: 0,
                 taxRate: 0,
                 description: 'No investment returns',
-                color: '#6c757d'
+                color: FinanceCharts.colours.baseline
             },
             {
                 name: 'Savings Account',
                 rate: savingsRate,
                 taxRate: marginalTaxRate,
                 description: `${(savingsRate * 100).toFixed(1)}% p.a. (interest taxed at ${(marginalTaxRate * 100).toFixed(1)}%)`,
-                color: '#0dcaf0'
+                color: FinanceCharts.colours.principal
             },
             {
                 name: 'ETFs',
                 rate: etfRate,
                 taxRate: marginalTaxRate * 0.5, // 50% CGT discount
-                description: `${(etfRate * 100).toFixed(1)}% p.a. (CGT at ${(marginalTaxRate * 50).toFixed(1)}%)`,
-                color: '#0d6efd'
+                taxAtSale: true,
+                description: `${(etfRate * 100).toFixed(1)}% p.a. (capital gains tax of ${(marginalTaxRate * 50).toFixed(1)}% when sold)`,
+                color: FinanceCharts.colours.interest
             },
             {
                 name: 'Superannuation',
                 rate: superRate,
                 taxRate: 0.15, // Super earnings taxed at 15%
                 description: `${(superRate * 100).toFixed(1)}% p.a. (earnings taxed at 15%)`,
-                color: '#198754'
+                color: FinanceCharts.colours.alternative
             }
         ];
 
@@ -124,7 +102,7 @@ class InvestmentOptionsCalculator {
 
         // Calculate results for each investment type (with yearly breakdown)
         const results = investmentTypes.map(type => {
-            const yearlyData = this.calculateYearlyGrowth(monthlyContribution, type.rate, type.taxRate, years);
+            const yearlyData = this.calculateYearlyGrowth(monthlyContribution, type.rate, type.taxRate, years, type.taxAtSale);
             const finalValue = yearlyData[yearlyData.length - 1].balance;
             const returns = finalValue - totalSaved;
             const taxPaid = yearlyData[yearlyData.length - 1].totalTaxPaid;
@@ -164,68 +142,38 @@ class InvestmentOptionsCalculator {
         return true;
     }
 
-    calculateFutureValue(monthlyContribution, annualRate, totalMonths) {
-        if (annualRate === 0) {
-            // No returns (mattress)
-            return monthlyContribution * totalMonths;
-        }
-
+    /**
+     * Year by year balances. Interest and super earnings are taxed each year.
+     * With taxAtSale, nothing is taxed until sold, and each year shows what
+     * would be left after selling then.
+     */
+    calculateYearlyGrowth(monthlyContribution, annualRate, taxRate, years, taxAtSale = false) {
         const monthlyRate = annualRate / 12;
-
-        // Future value of annuity formula: PMT * [((1 + r)^n - 1) / r]
-        const futureValue = monthlyContribution *
-            (Math.pow(1 + monthlyRate, totalMonths) - 1) / monthlyRate;
-
-        return futureValue;
-    }
-
-    calculateYearlyGrowth(monthlyContribution, annualRate, taxRate, years) {
-        const yearlyData = [];
-        const monthlyRate = annualRate / 12;
+        const yearlyData = [{ year: 0, contributions: 0, balance: 0, totalTaxPaid: 0 }];
         let balance = 0;
         let contributions = 0;
         let totalTaxPaid = 0;
 
-        // Year 0
-        yearlyData.push({
-            year: 0,
-            contributions: 0,
-            balance: 0,
-            returns: 0,
-            taxPaid: 0,
-            totalTaxPaid: 0
-        });
-
         for (let year = 1; year <= years; year++) {
-            let yearStartBalance = balance;
-            let yearContributions = 0;
-
+            const yearStartBalance = balance;
             for (let month = 1; month <= 12; month++) {
                 contributions += monthlyContribution;
-                yearContributions += monthlyContribution;
-
-                if (annualRate > 0) {
-                    // Add contribution and growth
-                    const growth = (balance + monthlyContribution) * monthlyRate;
-                    balance = balance + monthlyContribution + growth;
-                } else {
-                    balance = contributions;
-                }
+                balance = (balance + monthlyContribution) * (1 + monthlyRate);
             }
 
-            // Calculate tax on investment returns for the year
-            const yearReturns = balance - yearStartBalance - yearContributions;
-            const yearTax = yearReturns > 0 ? yearReturns * taxRate : 0;
-            balance -= yearTax;
-            totalTaxPaid += yearTax;
+            if (!taxAtSale) {
+                const earned = balance - yearStartBalance - monthlyContribution * 12;
+                const yearTax = Math.max(0, earned * taxRate);
+                balance -= yearTax;
+                totalTaxPaid += yearTax;
+            }
+            const saleTax = taxAtSale ? Math.max(0, (balance - contributions) * taxRate) : 0;
 
             yearlyData.push({
-                year: year,
-                contributions: contributions,
-                balance: balance,
-                returns: balance - contributions,
-                taxPaid: yearTax,
-                totalTaxPaid: totalTaxPaid
+                year,
+                contributions,
+                balance: balance - saleTax,
+                totalTaxPaid: totalTaxPaid + saleTax
             });
         }
 
@@ -253,20 +201,20 @@ class InvestmentOptionsCalculator {
                 <tr class="${rowClass}">
                     <td>
                         <strong>${result.name}</strong>
-                        ${isBest ? '<span class="badge bg-success ms-2">Best Option</span>' : ''}
-                        ${isSuper ? '<br><small class="text-warning"><i class="bi bi-exclamation-triangle"></i> Subject to contribution limits and access restrictions</small>' : ''}
+                        ${isBest ? '<span class="badge bg-success ms-2">Highest</span>' : ''}
+                        ${isSuper ? '<br><small class="text-warning-emphasis"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Subject to contribution limits and access restrictions</small>' : ''}
                         <br><small class="text-muted">${result.description}</small>
                     </td>
-                    <td>${result.rate === 0 ? '0%' : (result.rate * 100).toFixed(1) + '% p.a.'}</td>
-                    <td class="text-end ${result.returns > 0 ? 'text-success' : ''}">
+                    <td class="d-none d-md-table-cell">${result.rate === 0 ? '0%' : (result.rate * 100).toFixed(1) + '% p.a.'}</td>
+                    <td class="text-end d-none d-md-table-cell ${result.returns > 0 ? 'text-success' : ''}">
                         ${result.returns > 0 ? '+' : ''}${FinanceUtils.formatCurrency(result.returns)}
                     </td>
-                    <td class="text-end ${result.taxPaid > 0 ? 'text-danger' : 'text-muted'}">
+                    <td class="text-end d-none d-md-table-cell ${result.taxPaid > 0 ? 'text-danger' : 'text-muted'}">
                         ${result.taxPaid > 0 ? '-' : ''}${FinanceUtils.formatCurrency(result.taxPaid)}
                     </td>
                     <td class="text-end"><strong>${FinanceUtils.formatCurrency(result.finalValue)}</strong></td>
                     <td class="text-end ${differenceVsMattress > 0 ? 'text-success fw-bold' : 'text-muted'}">
-                        ${isMattress ? '-' : '+' + FinanceUtils.formatCurrency(differenceVsMattress)}
+                        ${isMattress ? 'n/a' : '+' + FinanceUtils.formatCurrency(differenceVsMattress)}
                     </td>
                 </tr>
             `;
@@ -289,207 +237,35 @@ class InvestmentOptionsCalculator {
     }
 
     drawCharts(results, years) {
-        // Destroy existing charts
-        if (this.charts.summary) {
-            this.charts.summary.destroy();
-        }
-        if (this.charts.comparison) {
-            this.charts.comparison.destroy();
-        }
-        this.charts.individual.forEach(chart => chart.destroy());
-        this.charts.individual = [];
+        const colours = FinanceCharts.colours;
+        const labels = Array.from({ length: years + 1 }, (_, year) => year);
 
-        // Draw comparison bar chart (right below the table)
-        const comparisonCtx = document.getElementById('comparisonBarChart').getContext('2d');
-        this.charts.comparison = new Chart(comparisonCtx, {
-            type: 'bar',
-            data: {
-                labels: results.map(r => r.name),
-                datasets: [
-                    {
-                        label: 'Contributions',
-                        data: results.map(r => r.totalSaved),
-                        backgroundColor: '#ffc107',
-                        borderColor: '#ffc107',
-                        borderWidth: 1
-                    },
-                    {
-                        label: 'Investment Returns (After Tax)',
-                        data: results.map(r => r.returns),
-                        backgroundColor: results.map(r => r.color),
-                        borderColor: results.map(r => r.color),
-                        borderWidth: 1
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        position: 'top'
-                    },
-                    tooltip: {
-                        callbacks: {
-                            label: function(context) {
-                                let label = context.dataset.label || '';
-                                if (label) {
-                                    label += ': ';
-                                }
-                                label += '$' + context.parsed.y.toLocaleString('en-AU', {
-                                    minimumFractionDigits: 0,
-                                    maximumFractionDigits: 0
-                                });
-                                return label;
-                            }
-                        }
-                    }
-                },
-                scales: {
-                    x: {
-                        stacked: true
-                    },
-                    y: {
-                        stacked: true,
-                        beginAtZero: true,
-                        ticks: {
-                            callback: function(value) {
-                                return '$' + (value / 1000).toFixed(0) + 'k';
-                            }
-                        }
-                    }
-                }
-            }
-        });
+        FinanceCharts.compareAmounts('comparisonBarChart',
+            results.map(r => ({ label: r.name, value: r.finalValue, colour: r.color })), 'Final value after tax');
 
-        // Prepare data for summary chart
-        const labels = Array.from({length: years + 1}, (_, i) => `Year ${i}`);
+        FinanceCharts.lines('summaryChart', labels,
+            results.map(r => ({ label: r.name, colour: r.color, data: r.yearlyData.map(d => d.balance) })),
+            'Line chart of the value of each investment option by year. The figures are in the comparison table.');
 
-        // Draw summary chart (all options together)
-        const summaryCtx = document.getElementById('summaryChart').getContext('2d');
-        const summaryDatasets = results.map(result => ({
-            label: result.name,
-            data: result.yearlyData.map(d => d.balance),
-            borderColor: result.color,
-            backgroundColor: result.color + '20',
-            tension: 0.1,
-            fill: true
-        }));
-
-        this.charts.summary = new Chart(summaryCtx, {
-            type: 'line',
-            data: {
-                labels: labels,
-                datasets: summaryDatasets
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        position: 'top'
-                    },
-                    title: {
-                        display: true,
-                        text: 'Investment Growth Comparison'
-                    }
-                },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        ticks: {
-                            callback: function(value) {
-                                return '$' + (value / 1000).toFixed(0) + 'k';
-                            }
-                        }
-                    }
-                }
-            }
-        });
-
-        // Draw individual charts for each option
-        const chartsContainer = document.getElementById('individualChartsContainer');
-        chartsContainer.innerHTML = '';
-
-        results.forEach((result, index) => {
-            const chartDiv = document.createElement('div');
-            chartDiv.className = 'col-md-6 mb-4';
-            chartDiv.innerHTML = `
+        const container = document.getElementById('individualChartsContainer');
+        container.innerHTML = results.map((result, index) => `
+            <div class="col-md-6 mb-4">
                 <div class="card">
                     <div class="card-body">
-                        <h6 class="card-title">${result.name}</h6>
-                        <div style="height: 250px;">
-                            <canvas id="individualChart${index}"></canvas>
-                        </div>
+                        <h3 class="card-title h6">${result.name}</h3>
+                        <div style="position: relative; height: 250px;"><canvas id="individualChart${index}"></canvas></div>
                     </div>
                 </div>
-            `;
-            chartsContainer.appendChild(chartDiv);
+            </div>`).join('');
 
-            // Create chart
-            const ctx = document.getElementById(`individualChart${index}`).getContext('2d');
-            const chart = new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: labels,
-                    datasets: [
-                        {
-                            label: 'Contributions',
-                            data: result.yearlyData.map(d => d.contributions),
-                            borderColor: '#ffc107',
-                            backgroundColor: '#ffc10720',
-                            tension: 0.1,
-                            fill: true
-                        },
-                        {
-                            label: 'Total Value',
-                            data: result.yearlyData.map(d => d.balance),
-                            borderColor: result.color,
-                            backgroundColor: result.color + '20',
-                            tension: 0.1,
-                            fill: true
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            position: 'top',
-                            labels: {
-                                boxWidth: 12,
-                                font: {
-                                    size: 11
-                                }
-                            }
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            ticks: {
-                                callback: function(value) {
-                                    return '$' + (value / 1000).toFixed(0) + 'k';
-                                },
-                                font: {
-                                    size: 10
-                                }
-                            }
-                        },
-                        x: {
-                            ticks: {
-                                font: {
-                                    size: 10
-                                }
-                            }
-                        }
-                    }
-                }
-            });
-
-            this.charts.individual.push(chart);
+        results.forEach((result, index) => {
+            FinanceCharts.lines(`individualChart${index}`, labels, [
+                { label: 'Contributions', colour: colours.principal, data: result.yearlyData.map(d => d.contributions) },
+                { label: 'Total value', colour: colours.interest, data: result.yearlyData.map(d => d.balance) }
+            ], `Line chart of contributions and total value by year for ${result.name}`);
         });
+
+        FinanceCharts.describe('comparisonBarChart', 'Bar chart of each option\'s final value after tax');
     }
 }
 

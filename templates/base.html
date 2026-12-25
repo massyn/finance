@@ -1,80 +1,75 @@
+{% set title = page.name ~ ' - Finance Tools' if page else 'Finance Tools: Australian money calculators' %}
+{% set description = page.description if page else 'Free Australian calculators for loans, take home pay and investing.' %}
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="light">
+<html lang="en-AU" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Finance Tools{% endblock %}</title>
+    <title>{{ title }}</title>
+    <meta name="description" content="{{ description }}">
+    <link rel="canonical" href="{{ site_url }}{{ path }}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ title }}">
+    <meta property="og:description" content="{{ description }}">
+    <meta property="og:url" content="{{ site_url }}{{ path }}">
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 
     <!-- Bootstrap 5.3.9 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
 
-    <!-- Bootstrap Icons 1.11.3 -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons 1.13.2 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css" rel="stylesheet" integrity="sha384-nWN3KqaaVcbEsCjLSV+2jMjh62Iny/+mN3srM8TZeM8N6aj7eDl5wwYggjAJ4/sJ" crossorigin="anonymous">
 
-    <!-- Custom CSS -->
     <link rel="stylesheet" href="/static/css/custom.css">
 
-    <!-- Google tag (gtag.js) -->
+    <!-- Google tag (gtag.js). The page address is sent without its query or fragment. -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-VX2FS94HLL"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-VX2FS94HLL');
+      gtag('config', 'G-VX2FS94HLL', { page_location: location.origin + location.pathname });
     </script>
 </head>
 <body>
+    <a class="visually-hidden-focusable skip-link" href="#content">Skip to the calculator</a>
 
-    <!-- Sidebar -->
     {% include 'partials/navbar.html' %}
 
-    <!-- Main Content -->
     <div class="main-content">
-        <!-- Top Bar -->
         <div class="topbar">
-            <button class="btn sidebar-toggle d-lg-none" id="sidebarToggle" aria-label="Toggle navigation">
-                <i class="bi bi-list fs-5"></i>
+            <button type="button" class="btn sidebar-toggle d-lg-none" id="sidebarToggle" data-bs-toggle="offcanvas"
+                    data-bs-target="#sidebar" aria-controls="sidebar" aria-expanded="false" aria-label="Open the menu">
+                <i class="bi bi-list fs-4" aria-hidden="true"></i>
             </button>
-            <span class="topbar-breadcrumb">{% block breadcrumb %}Finance Tools{% endblock %}</span>
+            <span class="topbar-breadcrumb">{{ page.name if page else 'Finance Tools' }}</span>
         </div>
 
-        <!-- Content Area -->
-        <div class="content-area">
+        <main class="content-area" id="content">
             {% block content %}{% endblock %}
-        </div>
-    </div>
+        </main>
 
-    <!-- Sidebar overlay for mobile -->
-    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+        <footer class="site-footer">
+            <p><strong>General information only.</strong> These calculators are not financial advice. Results are
+            estimates based on what you enter. Consider speaking to a licensed financial adviser before you decide.</p>
+            <p>This site uses Google Analytics. Values in a shared link are kept after the "#", so they are not sent
+            to the web server or to Analytics.</p>
+        </footer>
+    </div>
 
     <!-- Bootstrap 5.3.9 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
-
-    <!-- Shared Utilities -->
     <script src="/static/js/utils.js"></script>
-
-    <!-- Sidebar active state + mobile toggle -->
+    <script src="/static/js/loan-maths.js"></script>
     <script>
-      (function() {
-        var path = window.location.pathname.split('/').pop() || 'index.html';
-        document.querySelectorAll('.sidebar-nav .nav-link').forEach(function(link) {
-          var href = (link.getAttribute('href') || '').split('/').pop();
-          if (href === path) link.classList.add('active');
-        });
-
-        var toggle = document.getElementById('sidebarToggle');
+      (function () {
         var sidebar = document.getElementById('sidebar');
-        var overlay = document.getElementById('sidebarOverlay');
-        if (toggle && sidebar && overlay) {
-          toggle.addEventListener('click', function() {
-            sidebar.classList.toggle('open');
-            overlay.classList.toggle('show');
+        var toggle = document.getElementById('sidebarToggle');
+        ['shown', 'hidden'].forEach(function (state) {
+          sidebar.addEventListener(state + '.bs.offcanvas', function () {
+            toggle.setAttribute('aria-expanded', String(state === 'shown'));
           });
-          overlay.addEventListener('click', function() {
-            sidebar.classList.remove('open');
-            overlay.classList.remove('show');
-          });
-        }
+        });
       })();
     </script>
 

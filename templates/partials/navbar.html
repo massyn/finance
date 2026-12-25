@@ -1,55 +1,20 @@
-<aside class="sidebar" id="sidebar">
+<aside class="sidebar offcanvas-lg offcanvas-start" id="sidebar" tabindex="-1" aria-label="Calculators">
     <div class="sidebar-brand">
-        <a href="/index.html">
-            <i class="bi bi-calculator"></i>
+        <a href="/">
+            <i class="bi bi-calculator" aria-hidden="true"></i>
             <span>Finance Tools</span>
         </a>
     </div>
 
     <nav class="sidebar-nav">
-        <!-- Loans -->
-        <div class="sidebar-section-label">Loans</div>
-        <a class="nav-link" href="/loan-calculator.html">
-            <i class="bi bi-cash-coin"></i>
-            <span>Loan Repayment</span>
+        {% for section, group in pages|groupby('section') %}
+        <div class="sidebar-section-label">{{ section }}</div>
+        {% for item in group %}
+        <a class="nav-link{% if page and page.slug == item.slug %} active" aria-current="page{% endif %}" href="{{ item.url }}">
+            <i class="bi {{ item.icon }}" aria-hidden="true"></i>
+            <span>{{ item.name }}</span>
         </a>
-        <a class="nav-link" href="/borrowing-capacity.html">
-            <i class="bi bi-bank"></i>
-            <span>Borrowing Capacity</span>
-        </a>
-        <a class="nav-link" href="/refinance.html">
-            <i class="bi bi-arrow-repeat"></i>
-            <span>Refinance</span>
-        </a>
-        <a class="nav-link" href="/buy-vs-rent.html">
-            <i class="bi bi-house-door"></i>
-            <span>Buy vs Rent</span>
-        </a>
-        <a class="nav-link" href="/sell-and-buy.html">
-            <i class="bi bi-arrow-left-right"></i>
-            <span>Sell and Buy</span>
-        </a>
-        <a class="nav-link" href="/repay-earlier.html">
-            <i class="bi bi-fast-forward"></i>
-            <span>Repay Earlier</span>
-        </a>
-
-        <!-- Salary -->
-        <div class="sidebar-section-label">Salary</div>
-        <a class="nav-link" href="/take-home.html">
-            <i class="bi bi-currency-dollar"></i>
-            <span>Take Home Pay</span>
-        </a>
-
-        <!-- Investment -->
-        <div class="sidebar-section-label">Investment</div>
-        <a class="nav-link" href="/simple-investment.html">
-            <i class="bi bi-piggy-bank"></i>
-            <span>Simple Investment</span>
-        </a>
-        <a class="nav-link" href="/investment-options.html">
-            <i class="bi bi-graph-up-arrow"></i>
-            <span>Investment Options</span>
-        </a>
+        {% endfor %}
+        {% endfor %}
     </nav>
 </aside>

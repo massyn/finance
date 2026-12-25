@@ -1,18 +1,16 @@
 {% extends 'base.html' %}
 
-{% block title %}Take Home Pay Calculator - Finance Tools{% endblock %}
-
 {% block content %}
 <div class="row">
     <div class="col-12 col-xl-10 mx-auto">
-        <h2 class="text-center mb-4">Take Home Pay Calculator</h2>
+        <h1 class="text-center mb-4">Take Home Pay</h1>
 
         <div class="card border-primary shadow-sm">
             <div class="card-body bg-light">
                 <button type="button" class="collapse-toggle btn btn-link p-0 w-100 d-flex justify-content-between align-items-center text-decoration-none"
                         data-bs-toggle="collapse" data-bs-target="#salaryDetails"
                         aria-expanded="true" aria-controls="salaryDetails">
-                    <h5 class="card-title text-primary mb-0">Salary Details</h5>
+                    <span class="h5 card-title text-primary mb-0">Salary Details</span>
                     <i class="bi bi-chevron-up text-primary"></i>
                 </button>
                 <div id="salaryDetails" class="collapse show">
@@ -21,7 +19,7 @@
                         <div class="col-12 col-md-4">
                             <div class="mb-3">
                                 <label class="form-label fw-bold text-dark" for="annualSalary">Annual Salary ($) *</label>
-                                <input type="text" inputmode="numeric" id="annualSalary" class="form-control form-control-lg"
+                                <input type="text" inputmode="decimal" id="annualSalary" class="form-control form-control-lg"
                                        placeholder="e.g., 75,000" autocomplete="off">
                             </div>
                         </div>
@@ -39,8 +37,8 @@
                             <div class="mb-3">
                                 <label class="form-label fw-bold text-dark" for="medicareLevy">Pay Medicare Levy? *</label>
                                 <select id="medicareLevy" class="form-select form-select-lg">
-                                    <option value="yes">Yes - Standard rate</option>
-                                    <option value="no">No - Exempt</option>
+                                    <option value="yes">Yes: standard rate</option>
+                                    <option value="no">No: exempt</option>
                                 </select>
                             </div>
                         </div>
@@ -51,8 +49,8 @@
                             <div class="mb-3">
                                 <label class="form-label fw-bold text-dark" for="includesSuper">Does salary include super? *</label>
                                 <select id="includesSuper" class="form-select form-select-lg">
-                                    <option value="yes" selected>Yes - Salary includes super</option>
-                                    <option value="no">No - Salary excludes super</option>
+                                    <option value="yes" selected>Yes: salary includes super</option>
+                                    <option value="no">No: salary excludes super</option>
                                 </select>
                             </div>
                         </div>
@@ -60,7 +58,7 @@
                             <div class="mb-3">
                                 <label class="form-label fw-bold text-dark" for="salarySacrifice">Salary Sacrifice to Super (%)</label>
                                 <input type="number" id="salarySacrifice" class="form-control form-control-lg"
-                                       value="0" placeholder="e.g., 5" min="0" max="100" step="0.5">
+                                       value="0" placeholder="e.g., 5" min="0" max="100" step="any">
                                 <small class="form-text text-muted">Optional. Reduces your taxable income.</small>
                             </div>
                         </div>

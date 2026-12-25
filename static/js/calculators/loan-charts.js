@@ -55,6 +55,8 @@ const LoanCharts = Object.assign(Object.create(FinanceCharts), {
     const endLabels = {
       id: 'endLabels',
       afterDatasetsDraw(chart) {
+        // Too narrow for labels that don't collide; the legend names the lines
+        if (chart.width < 500) return;
         const { ctx } = chart;
         ctx.save();
         ctx.font = '600 12px system-ui, sans-serif';

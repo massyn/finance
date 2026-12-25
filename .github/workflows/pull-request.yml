@@ -1,0 +1,44 @@
+name: Pull request
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: pip install -q -r requirements.txt
+      - run: python build.py
+
+  # "auto-merge" is the required status check on main. It fails when the build
+  # fails, and only queues a merge for minor and patch Dependabot updates.
+  auto-merge:
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Require a passing build
+        if: needs.build.result != 'success'
+        run: exit 1
+
+      - name: Read the Dependabot update type
+        id: metadata
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        uses: dependabot/fetch-metadata@v3
+
+      - name: Enable auto-merge
+        if: >-
+          github.event.pull_request.user.login == 'dependabot[bot]' &&
+          steps.metadata.outputs.update-type != 'version-update:semver-major'
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}

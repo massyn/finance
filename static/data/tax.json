@@ -1,211 +1,48 @@
 {
     "rates": {
         "2023-24": [
-            {
-                "from_range": 0,
-                "to_range": 18200,
-                "base": 0,
-                "c": 0,
-                "over": 0
-            },
-            {
-                "from_range": 18201,
-                "to_range": 45000,
-                "base": 0,
-                "c": 0.19,
-                "over": 18200
-            },
-            {
-                "from_range": 45001,
-                "to_range": 120000,
-                "base": 5092,
-                "c": 0.325,
-                "over": 45000
-            },
-            {
-                "from_range": 120001,
-                "to_range": 180000,
-                "base": 29467,
-                "c": 0.37,
-                "over": 120000
-            },
-            {
-                "from_range": 180001,
-                "to_range": -1,
-                "base": 51667,
-                "c": 0.45,
-                "over": 180000
-            }
+            {"from_range": 0, "to_range": 18200, "base": 0, "c": 0, "over": 0},
+            {"from_range": 18201, "to_range": 45000, "base": 0, "c": 0.19, "over": 18200},
+            {"from_range": 45001, "to_range": 120000, "base": 5092, "c": 0.325, "over": 45000},
+            {"from_range": 120001, "to_range": 180000, "base": 29467, "c": 0.37, "over": 120000},
+            {"from_range": 180001, "to_range": -1, "base": 51667, "c": 0.45, "over": 180000}
         ],
         "2024-25": [
-            {
-                "from_range": 0,
-                "to_range": 18200,
-                "base": 0,
-                "c": 0,
-                "over": 0
-            },
-            {
-                "from_range": 18201,
-                "to_range": 45000,
-                "base": 0,
-                "c": 0.16,
-                "over": 18200
-            },
-            {
-                "from_range": 45001,
-                "to_range": 135000,
-                "base": 4288,
-                "c": 0.3,
-                "over": 45000
-            },
-            {
-                "from_range": 135001,
-                "to_range": 189999,
-                "base": 31288,
-                "c": 0.37,
-                "over": 135000
-            },
-            {
-                "from_range": 190000,
-                "to_range": 999999999999,
-                "base": 51638,
-                "c": 0.45,
-                "over": 190000
-            }
+            {"from_range": 0, "to_range": 18200, "base": 0, "c": 0, "over": 0},
+            {"from_range": 18201, "to_range": 45000, "base": 0, "c": 0.16, "over": 18200},
+            {"from_range": 45001, "to_range": 135000, "base": 4288, "c": 0.3, "over": 45000},
+            {"from_range": 135001, "to_range": 189999, "base": 31288, "c": 0.37, "over": 135000},
+            {"from_range": 190000, "to_range": 999999999999, "base": 51638, "c": 0.45, "over": 190000}
         ],
         "2025-26": [
-            {
-                "from_range": 0,
-                "to_range": 18200,
-                "base": 0,
-                "c": 0,
-                "over": 0
-            },
-            {
-                "from_range": 18201,
-                "to_range": 45000,
-                "base": 0,
-                "c": 0.16,
-                "over": 18200
-            },
-            {
-                "from_range": 45001,
-                "to_range": 135000,
-                "base": 4288,
-                "c": 0.3,
-                "over": 45000
-            },
-            {
-                "from_range": 135001,
-                "to_range": 189999,
-                "base": 31288,
-                "c": 0.37,
-                "over": 135000
-            },
-            {
-                "from_range": 190000,
-                "to_range": 999999999999,
-                "base": 51638,
-                "c": 0.45,
-                "over": 190000
-            }
+            {"from_range": 0, "to_range": 18200, "base": 0, "c": 0, "over": 0},
+            {"from_range": 18201, "to_range": 45000, "base": 0, "c": 0.16, "over": 18200},
+            {"from_range": 45001, "to_range": 135000, "base": 4288, "c": 0.3, "over": 45000},
+            {"from_range": 135001, "to_range": 189999, "base": 31288, "c": 0.37, "over": 135000},
+            {"from_range": 190000, "to_range": 999999999999, "base": 51638, "c": 0.45, "over": 190000}
         ],
         "2026-27": [
-            {
-                "from_range": 0,
-                "to_range": 18200,
-                "base": 0,
-                "c": 0,
-                "over": 0
-            },
-            {
-                "from_range": 18201,
-                "to_range": 45000,
-                "base": 0,
-                "c": 0.15,
-                "over": 18200
-            },
-            {
-                "from_range": 45001,
-                "to_range": 135000,
-                "base": 4020,
-                "c": 0.3,
-                "over": 45000
-            },
-            {
-                "from_range": 135001,
-                "to_range": 190000,
-                "base": 31020,
-                "c": 0.37,
-                "over": 135000
-            },
-            {
-                "from_range": 190001,
-                "to_range": -1,
-                "base": 51370,
-                "c": 0.45,
-                "over": 190000
-            }
+            {"from_range": 0, "to_range": 18200, "base": 0, "c": 0, "over": 0},
+            {"from_range": 18201, "to_range": 45000, "base": 0, "c": 0.15, "over": 18200},
+            {"from_range": 45001, "to_range": 135000, "base": 4020, "c": 0.3, "over": 45000},
+            {"from_range": 135001, "to_range": 190000, "base": 31020, "c": 0.37, "over": 135000},
+            {"from_range": 190001, "to_range": -1, "base": 51370, "c": 0.45, "over": 190000}
         ],
         "2027-28": [
-            {
-                "from_range": 0,
-                "to_range": 18200,
-                "base": 0,
-                "c": 0,
-                "over": 0
-            },
-            {
-                "from_range": 18201,
-                "to_range": 45000,
-                "base": 0,
-                "c": 0.14,
-                "over": 18200
-            },
-            {
-                "from_range": 45001,
-                "to_range": 135000,
-                "base": 3752,
-                "c": 0.3,
-                "over": 45000
-            },
-            {
-                "from_range": 135001,
-                "to_range": 190000,
-                "base": 30752,
-                "c": 0.37,
-                "over": 135000
-            },
-            {
-                "from_range": 190001,
-                "to_range": -1,
-                "base": 51102,
-                "c": 0.45,
-                "over": 190000
-            }
+            {"from_range": 0, "to_range": 18200, "base": 0, "c": 0, "over": 0},
+            {"from_range": 18201, "to_range": 45000, "base": 0, "c": 0.14, "over": 18200},
+            {"from_range": 45001, "to_range": 135000, "base": 3752, "c": 0.3, "over": 45000},
+            {"from_range": 135001, "to_range": 190000, "base": 30752, "c": 0.37, "over": 135000},
+            {"from_range": 190001, "to_range": -1, "base": 51102, "c": 0.45, "over": 190000}
         ]
     },
-    "lookup" : {
-        "2023-24" : {
-            "medicare_levy" : 0.02,
-            "super" : 0.1115
-        },
-        "2024-25" : {
-            "medicare_levy" : 0.02,
-            "super" : 0.12
-        },
-        "2025-26" : {
-            "medicare_levy" : 0.02,
-            "super" : 0.12
-        },
-        "2026-27" : {
-            "medicare_levy" : 0.02,
-            "super" : 0.12
-        },
-        "2027-28" : {
-            "medicare_levy" : 0.02,
-            "super" : 0.12
-        }
-    }
+    "lookup": {
+        "2023-24": {"medicare_levy": 0.02, "medicare_threshold": 26000, "medicare_phase_in": 0.1, "super": 0.11, "concessional_cap": 27500, "non_concessional_cap": 110000},
+        "2024-25": {"medicare_levy": 0.02, "medicare_threshold": 27222, "medicare_phase_in": 0.1, "super": 0.115, "concessional_cap": 30000, "non_concessional_cap": 120000},
+        "2025-26": {"medicare_levy": 0.02, "medicare_threshold": 28011, "medicare_phase_in": 0.1, "super": 0.12, "concessional_cap": 30000, "non_concessional_cap": 120000},
+        "2026-27": {"medicare_levy": 0.02, "medicare_threshold": 28011, "medicare_phase_in": 0.1, "super": 0.12, "concessional_cap": 32500, "non_concessional_cap": 130000},
+        "2027-28": {"medicare_levy": 0.02, "medicare_threshold": 28011, "medicare_phase_in": 0.1, "super": 0.12, "concessional_cap": 32500, "non_concessional_cap": 130000}
+    },
+    "lito": {"maximum": 700, "first_threshold": 37500, "first_taper": 0.05, "second_threshold": 45000, "second_amount": 325, "second_taper": 0.015},
+    "super_tax": {"contributions": 0.15, "division_293_threshold": 250000, "division_293": 0.15}
 }

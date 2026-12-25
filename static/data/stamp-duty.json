@@ -1,0 +1,76 @@
+{
+    "as_at": "December 2026",
+    "states": {
+        "NSW": {"name": "New South Wales", "transfer_fee": 150, "minimum": 20, "brackets": [
+            {"over": 0, "base": 0, "rate": 0.0125},
+            {"over": 18000, "base": 225, "rate": 0.015},
+            {"over": 38000, "base": 525, "rate": 0.0175},
+            {"over": 103000, "base": 1662, "rate": 0.035},
+            {"over": 387000, "base": 11602, "rate": 0.045},
+            {"over": 1290000, "base": 52237, "rate": 0.055},
+            {"over": 3870000, "base": 194137, "rate": 0.07}
+        ]},
+        "VIC": {"name": "Victoria", "transfer_fee": 110, "brackets": [
+            {"over": 0, "base": 0, "rate": 0.014},
+            {"over": 25000, "base": 350, "rate": 0.024},
+            {"over": 130000, "base": 2870, "rate": 0.05},
+            {"over": 440000, "base": 18370, "rate": 0.06},
+            {"over": 550000, "base": 28070, "rate": 0.06},
+            {"over": 960000, "flat": 0.055},
+            {"over": 2000000, "base": 110000, "rate": 0.065}
+        ]},
+        "QLD": {"name": "Queensland", "transfer_fee": 200, "brackets": [
+            {"over": 0, "base": 0, "rate": 0.01},
+            {"over": 350000, "base": 3500, "rate": 0.035},
+            {"over": 540000, "base": 10150, "rate": 0.045},
+            {"over": 1000000, "base": 30850, "rate": 0.0575}
+        ]},
+        "SA": {"name": "South Australia", "transfer_fee": 180, "brackets": [
+            {"over": 0, "base": 0, "rate": 0.01},
+            {"over": 12000, "base": 120, "rate": 0.02},
+            {"over": 30000, "base": 480, "rate": 0.03},
+            {"over": 50000, "base": 1080, "rate": 0.035},
+            {"over": 100000, "base": 2830, "rate": 0.04},
+            {"over": 200000, "base": 6830, "rate": 0.0425},
+            {"over": 250000, "base": 8955, "rate": 0.0475},
+            {"over": 300000, "base": 11330, "rate": 0.05},
+            {"over": 500000, "base": 21330, "rate": 0.055}
+        ]},
+        "WA": {"name": "Western Australia", "transfer_fee": 170,
+            "concession": {"up_to": 200000, "brackets": [
+                {"over": 0, "base": 0, "rate": 0.015},
+                {"over": 120000, "base": 1800, "rate": 0.0404}
+            ]},
+            "brackets": [
+                {"over": 0, "base": 0, "rate": 0.019},
+                {"over": 120000, "base": 2280, "rate": 0.0285},
+                {"over": 150000, "base": 3135, "rate": 0.038},
+                {"over": 360000, "base": 11115, "rate": 0.0475},
+                {"over": 725000, "base": 28453, "rate": 0.0515}
+            ]},
+        "TAS": {"name": "Tasmania", "transfer_fee": 150, "brackets": [
+            {"over": 0, "base": 50, "rate": 0},
+            {"over": 3000, "base": 50, "rate": 0.0175},
+            {"over": 25000, "base": 435, "rate": 0.0225},
+            {"over": 75000, "base": 1560, "rate": 0.035},
+            {"over": 200000, "base": 5935, "rate": 0.04},
+            {"over": 375000, "base": 12935, "rate": 0.0425},
+            {"over": 725000, "base": 27810, "rate": 0.045}
+        ]},
+        "ACT": {"name": "Australian Capital Territory", "transfer_fee": 440, "brackets": [
+            {"over": 0, "base": 0, "rate": 0.0028},
+            {"over": 260000, "base": 728, "rate": 0.022},
+            {"over": 300000, "base": 1608, "rate": 0.034},
+            {"over": 500000, "base": 8408, "rate": 0.0432},
+            {"over": 750000, "base": 19208, "rate": 0.059},
+            {"over": 1000000, "base": 33958, "rate": 0.064},
+            {"over": 1455000, "flat": 0.0454}
+        ]},
+        "NT": {"name": "Northern Territory", "transfer_fee": 150, "brackets": [
+            {"over": 0, "quadratic": 0.06571441, "linear": 15},
+            {"over": 525000, "flat": 0.0495},
+            {"over": 3000000, "flat": 0.0575},
+            {"over": 5000000, "flat": 0.0595}
+        ]}
+    }
+}
